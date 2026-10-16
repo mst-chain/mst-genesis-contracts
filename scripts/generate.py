@@ -92,30 +92,6 @@ def generate_from_template(data, template_file, output_file):
         output_file.write(result_string)
 
 
-def generate_cross_chain(init_batch_size="50"):
-    contract = "CrossChain.sol"
-    backup_file(
-        os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
-    )
-
-    replace_parameter(contract, "uint256 public constant CROSS_CHAIN_KEY_PREFIX", f"0x01{hex_chain_id}00")
-    replace_parameter(contract, "uint256 public constant INIT_BATCH_SIZE", f"{init_batch_size}")
-
-
-def generate_relayer_hub(whitelist_1, whitelist_2):
-    contract = "RelayerHub.sol"
-    backup_file(
-        os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
-    )
-
-    replace_parameter(contract, "address public constant WHITELIST_1", f"{whitelist_1}")
-    replace_parameter(contract, "address public constant WHITELIST_2", f"{whitelist_2}")
-
-    if network == "dev" or network == "mainnet":
-        replace(contract, r"function whitelistInit\(\) external", "function whitelistInit() public")
-        insert(contract, "alreadyInit = true;", "\t\twhitelistInit();")
-
-
 def generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope):
     contract = "SlashIndicator.sol"
     backup_file(
@@ -126,22 +102,20 @@ def generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felon
     replace_parameter(contract, "uint256 public constant FELONY_THRESHOLD", f"{felony_threshold}")
     replace_parameter(contract, "uint256 public constant INIT_FELONY_SLASH_SCOPE", f"{init_felony_slash_scope}")
 
-    if network == "dev" or network == "mainnet":
+    if network == "dev":
         insert(contract, "alreadyInit = true;", "\t\tenableMaliciousVoteSlash = true;")
 
 
 def generate_stake_hub(
-    breathe_block_interval, init_bc_consensus_addresses, init_bc_vote_addresses, max_elected_validators, unbond_period,
-    downtime_jail_time, felony_jail_time, stake_hub_protector
+    breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
+    stake_hub_protector
 ):
-    contract = "BC_fusion/StakeHub.sol"
+    contract = "StakeHub.sol"
     backup_file(
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
     )
 
     replace_parameter(contract, "uint256 public constant BREATHE_BLOCK_INTERVAL", f"{breathe_block_interval}")
-    replace_parameter(contract, "bytes private constant INIT_BC_CONSENSUS_ADDRESSES", f"{init_bc_consensus_addresses}")
-    replace_parameter(contract, "bytes private constant INIT_BC_VOTE_ADDRESSES", f"{init_bc_vote_addresses}")
 
     replace(contract, r"maxElectedValidators = .*;", f"maxElectedValidators = {max_elected_validators};")
     replace(contract, r"unbondPeriod = .*;", f"unbondPeriod = {unbond_period};")
@@ -154,7 +128,7 @@ def generate_governor(
     block_interval, init_voting_delay, init_voting_period, init_proposal_threshold, init_quorum_numerator,
     propose_start_threshold, init_min_period_after_quorum, governor_protector
 ):
-    contract = "BC_fusion/BSCGovernor.sol"
+    contract = "BSCGovernor.sol"
     backup_file(
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
     )
@@ -174,7 +148,7 @@ def generate_governor(
 
 
 def generate_timelock(init_minimal_delay):
-    contract = "BC_fusion/BSCTimelock.sol"
+    contract = "BSCTimelock.sol"
     backup_file(
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
     )
@@ -202,21 +176,6 @@ def generate_system_reward():
     replace(contract, "numOperator = 2;", "numOperator = 4;")
 
 
-def generate_tendermint_light_client(init_consensus_state_bytes, init_reward_for_validator_ser_change="1e16"):
-    contract = "TendermintLightClient.sol"
-    backup_file(
-        os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
-    )
-
-    replace_parameter(
-        contract, "bytes public constant INIT_CONSENSUS_STATE_BYTES", f"hex\"{init_consensus_state_bytes}\""
-    )
-    replace_parameter(
-        contract, "uint256 public constant INIT_REWARD_FOR_VALIDATOR_SER_CHANGE",
-        f"{init_reward_for_validator_ser_change}"
-    )
-
-
 def generate_token_hub(lock_period_for_token_recover):
     contract = "TokenHub.sol"
     backup_file(
@@ -229,7 +188,7 @@ def generate_token_hub(lock_period_for_token_recover):
 
 
 def generate_token_recover_portal(source_chain_id, token_recover_portal_protector):
-    contract = "BC_fusion/TokenRecoverPortal.sol"
+    contract = "TokenRecoverPortal.sol"
     backup_file(
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
     )
@@ -264,7 +223,7 @@ def generate_validator_set(init_validator_set_bytes, init_burn_ratio, epoch):
         "\t\t\tvalidatorExtraSet[i].voteAddress=validatorSetPkg.voteAddrs[i];"
     )
 
-    if network == "dev" or network == "mainnet":    
+    if network == "dev":    
         replace(
             contract,
             r"handleSynPackage\(\s*uint8,\s*bytes calldata msgBytes\s*\) external override onlyInit onlyCrossChainContract initValidatorExtraSet",
@@ -278,16 +237,17 @@ def generate_gov_hub():
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
     )
 
-    if network == "dev" or network == "mainnet":
+    if network == "dev":
         replace(
-            contract, r"handleSynPackage\(\s*uint8,\s*bytes calldata msgBytes\s*\) external override onlyCrossChainContract",
+            contract,
+            r"handleSynPackage\(\s*uint8,\s*bytes calldata msgBytes\s*\) external override onlyCrossChainContract",
             "handleSynPackage(uint8, bytes calldata msgBytes) external override"
         )
 
 
-def generate_genesis():
+def generate_genesis(output="./genesis.json"):
     subprocess.run(["forge", "build"], cwd=work_dir, check=True)
-    subprocess.run(["node", "scripts/generate-genesis.js", "--chainId", f"{chain_id}"], cwd=work_dir, check=True)
+    subprocess.run(["node", "scripts/generate-genesis.js", "--chainId", f"{chain_id}", "--output", f"{output}"], cwd=work_dir, check=True)
 
 
 @main.command(help="Generate contracts for MST mainnet")
@@ -298,50 +258,42 @@ def mainnet():
     hex_chain_id = convert_chain_id(chain_id)
 
     # mainnet init data
-    init_consensus_bytes = "42696e616e63652d436861696e2d4e696c650000000000000000000000000000000000000000000229eca254b3859bffefaf85f4c95da9fbd26527766b784272789c30ec56b380b6eb96442aaab207bc59978ba3dd477690f5c5872334fc39e627723daa97e441e88ba4515150ec3182bc82593df36f8abb25a619187fcfab7e552b94e64ed2deed000000e8d4a51000"
     init_burn_ratio = "1000"
     init_validator_set_bytes = "f901e880f901e4f87794a86714aff5810415911ad13001f6f10c0532ae3494a86714aff5810415911ad13001f6f10c0532ae3494a86714aff5810415911ad13001f6f10c0532ae348601d1a94a2000b0ab4c4d571a87fc5e163011863517a0a8aaa116ec8c3fcd46f55d1e7907099f88122d10fc565f10e6bb4df707acb7b1a5f87794e9cce27e1a7505c0575415dc6bf9633e77eb1da594e9cce27e1a7505c0575415dc6bf9633e77eb1da594e9cce27e1a7505c0575415dc6bf9633e77eb1da58601d1a94a2000b08eba129a196824aac0ace669171d9ea6baa4f33378f1ea7f7ec8fe71e1e3af2c6d9d0ca0d434c27b6162aff502175d8ef8779451615468bde1591f9e2f5f3a88904845a272bcf49451615468bde1591f9e2f5f3a88904845a272bcf49451615468bde1591f9e2f5f3a88904845a272bcf48601d1a94a2000b08115e59dd5991103d006caf3a248655a21d9297abf9e827e2c9f269dc9be6039bcfed7919642f17d4232306d33c515edf877941525bdb784a08fa6937def482f7bc749f87390a9941525bdb784a08fa6937def482f7bc749f87390a9941525bdb784a08fa6937def482f7bc749f87390a98601d1a94a2000b0803179a7d1c4e78276ea833d1a08b972808ac741a797c6bf7744b0f8c51cf75e6c246a0493a18f11ca5fe195bead3d01"
-    whitelist_1 = "0xA93c8f6922159954E26C6C6011d3ED7dd166E25D"
-    whitelist_2 = "0x316b2Fa7C8a2ab7E21110a4B3f58771C01A71344"
-    source_chain_id = "Binance-Chain-Ganges"
+    source_chain_id = "Binance-Chain-Tigris"
 
     epoch = "200"
     block_interval = "3 seconds"
-    breathe_block_interval = "10 minutes"
+    breathe_block_interval = "1 days"
     max_elected_validators = "45"
-    unbond_period = "2 minutes"
-    downtime_jail_time = "2 minutes"
-    felony_jail_time = "3 minutes"
-    init_felony_slash_scope = "60"
+    unbond_period = "7 days"
+    downtime_jail_time = "2 days"
+    felony_jail_time = "30 days"
+    init_felony_slash_scope = "28800"
     misdemeanor_threshold = "50"
     felony_threshold = "150"
-    init_voting_delay = "1 minutes / BLOCK_INTERVAL"
-    init_voting_period = "2 minutes / BLOCK_INTERVAL"
+    init_voting_delay = "0 hours / BLOCK_INTERVAL"
+    init_voting_period = "7 days / BLOCK_INTERVAL"
     init_proposal_threshold = "200 ether"
     init_quorum_numerator = "10"
     propose_start_threshold = "10_000_000 ether"
-    init_min_period_after_quorum = "uint64(1 minutes / BLOCK_INTERVAL)"
-    init_minimal_delay = "1 minutes"
+    init_min_period_after_quorum = "uint64(1 days / BLOCK_INTERVAL)"
+    init_minimal_delay = "24 hours"
     lock_period_for_token_recover = "7 days"
 
-    init_bc_consensus_addresses = 'hex"00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000003000000000000000000000000f39fd6e51aad88f6f4ce6ab8827279cfffb9226600000000000000000000000070997970c51812dc3a010c7d01b50e0d17dc79c80000000000000000000000003c44cdddb6a900fa2b585dd299e03d12fa4293bc"'
-    init_bc_vote_addresses = 'hex"00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000003000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000c000000000000000000000000000000000000000000000000000000000000001200000000000000000000000000000000000000000000000000000000000000030b86b3146bdd2200b1dbdb1cea5e40d3451c028cbb4fb03b1826f7f2d82bee76bbd5cd68a74a16a7eceea093fd5826b9200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003087ce273bb9b51fd69e50de7a8d9a99cfb3b1a5c6a7b85f6673d137a5a2ce7df3d6ee4e6d579a142d58b0606c4a7a1c27000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000030a33ac14980d85c0d154c5909ebf7a11d455f54beb4d5d0dc1d8b3670b9c4a6b6c450ee3d623ecc48026f09ed1f0b5c1200000000000000000000000000000000"'
-    stake_hub_protector = "0xA93c8f6922159954E26C6C6011d3ED7dd166E25D"
-    governor_protector = "0xA93c8f6922159954E26C6C6011d3ED7dd166E25D"
+    stake_hub_protector = "0x00611ab739014060735bDaa6C731C83B34C62927"
+    governor_protector = "0x00611ab739014060735bDaa6C731C83B34C62927"
     token_recover_portal_protector = "address(0xdEaD)"
 
     generate_system()
-    generate_cross_chain()
     generate_system_reward()
     generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
-    generate_relayer_hub(whitelist_1, whitelist_2)
-    generate_tendermint_light_client(init_consensus_bytes)
     generate_validator_set(init_validator_set_bytes, init_burn_ratio, epoch)
     generate_token_recover_portal(source_chain_id, token_recover_portal_protector)
     generate_stake_hub(
-        breathe_block_interval, init_bc_consensus_addresses, init_bc_vote_addresses, max_elected_validators,
-        unbond_period, downtime_jail_time, felony_jail_time, stake_hub_protector
+        breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
+        stake_hub_protector
     )
     generate_governor(
         block_interval, init_voting_delay, init_voting_period, init_proposal_threshold, init_quorum_numerator,
@@ -362,11 +314,8 @@ def testnet():
     hex_chain_id = convert_chain_id(chain_id)
 
     # testnet init data
-    init_consensus_bytes = "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
     init_burn_ratio = "1000"
     init_validator_set_bytes = "f8e980f8e6f87194a936d437d7b83515733e253d7efbe58ad954a20394a936d437d7b83515733e253d7efbe58ad954a20394a936d437d7b83515733e253d7efbe58ad954a20364b0b41a330afa754dbf21162c95c06fa405ea80c636531d191f983acd101d48e4f376d2bf5fbbdb3cf5fcde9de7667f0f51f87194615b191377a7b8e3e3ceeaa4ee8340a3b49ff1aa94615b191377a7b8e3e3ceeaa4ee8340a3b49ff1aa94615b191377a7b8e3e3ceeaa4ee8340a3b49ff1aa64b08c57a37aba9daaf9479e965ba577f4f2cf00ea949715b75ed2719359fc1c75f06ced71536579a5ed300bf03310c7ff74"
-    whitelist_1 = "address(0xdEaD)"
-    whitelist_2 = "address(0xdEaD)"
     source_chain_id = "Binance-Chain-Ganges"
 
     epoch = "200"
@@ -386,26 +335,21 @@ def testnet():
     propose_start_threshold = "10_000_000 ether"
     init_min_period_after_quorum = "uint64(1 hours / BLOCK_INTERVAL)"
     init_minimal_delay = "6 hours"
-    lock_period_for_token_recover = "1 days"
+    lock_period_for_token_recover = "300 seconds"
 
-    init_bc_consensus_addresses = 'hex"00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000"'
-    init_bc_vote_addresses = 'hex"00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000"'
     stake_hub_protector = "0x439B725632E50E88fac0EA0d9600EBCAFc27c6Af"
     governor_protector = "0x439B725632E50E88fac0EA0d9600EBCAFc27c6Af"
     token_recover_portal_protector = "address(0xdEaD)"
 
     generate_system()
-    generate_cross_chain()
     generate_system_reward()
     generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
-    generate_relayer_hub(whitelist_1, whitelist_2)
-    generate_tendermint_light_client(init_consensus_bytes)
     generate_validator_set(init_validator_set_bytes, init_burn_ratio, epoch)
     generate_token_recover_portal(source_chain_id, token_recover_portal_protector)
     generate_stake_hub(
-        breathe_block_interval, init_bc_consensus_addresses, init_bc_vote_addresses, max_elected_validators,
-        unbond_period, downtime_jail_time, felony_jail_time, stake_hub_protector
+        breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
+        stake_hub_protector
     )
     generate_governor(
         block_interval, init_voting_delay, init_voting_period, init_proposal_threshold, init_quorum_numerator,
@@ -414,26 +358,16 @@ def testnet():
     generate_timelock(init_minimal_delay)
     generate_token_hub(lock_period_for_token_recover)
 
-    generate_genesis()
+    generate_genesis("./genesis-testnet.json")
     print("Generate genesis of testnet successfully")
 
 
 @main.command(help="Generate contracts for dev environment")
 def dev(
     dev_chain_id: int = 714,
-    init_consensus_bytes:
-    str = "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
     init_burn_ratio: Annotated[str, typer.Option(help="init burn ratio of BscValidatorSet")] = "1000",
-    whitelist_1: Annotated[
-        str, typer.Option(help="whitelist relayer1's address")] = "address(0xdEaD)",
-    whitelist_2: Annotated[
-        str, typer.Option(help="whitelist relayer2's address")] = "address(0xdEaD)",
     source_chain_id: Annotated[
         str, typer.Option(help="source chain id of the token recover portal")] = "Binance-Chain-Ganges",
-    init_bc_consensus_addresses:
-    str = 'hex"00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000"',
-    init_bc_vote_addresses:
-    str = 'hex"00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000"',
     stake_hub_protector: Annotated[str, typer.Option(help="assetProtector of StakeHub")] = "address(0xdEaD)",
     governor_protector: Annotated[str, typer.Option(help="governorProtector of BSCGovernor")] = "address(0xdEaD)",
     token_recover_portal_protector: Annotated[str,
@@ -483,17 +417,14 @@ def dev(
         raise Exception(f"Error getting init_validatorset_bytes: {e}")
 
     generate_system()
-    generate_cross_chain()
     generate_system_reward()
     generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
-    generate_relayer_hub(whitelist_1, whitelist_2)
-    generate_tendermint_light_client(init_consensus_bytes)
     generate_validator_set(init_validator_set_bytes, init_burn_ratio, epoch)
     generate_token_recover_portal(source_chain_id, token_recover_portal_protector)
     generate_stake_hub(
-        breathe_block_interval, init_bc_consensus_addresses, init_bc_vote_addresses, max_elected_validators,
-        unbond_period, downtime_jail_time, felony_jail_time, stake_hub_protector
+        breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
+        stake_hub_protector
     )
     generate_governor(
         block_interval, init_voting_delay, init_voting_period, init_proposal_threshold, init_quorum_numerator,
@@ -515,7 +446,7 @@ def recover():
             shutil.copyfile(os.path.join(contracts_dir, file), os.path.join(contracts_dir, c_file))
             os.remove(os.path.join(contracts_dir, file))
 
-    contracts_dir = os.path.join(contracts_dir, "BC_fusion")
+    contracts_dir = os.path.join(contracts_dir, "deprecated")
     for file in os.listdir(contracts_dir):
         if file.endswith(".bak"):
             c_file = file[:-4] + ".sol"
@@ -573,7 +504,7 @@ def generate_validators(
 
 
 @main.command(help="Generate errors signature")
-def generate_error_sig(dir_path: str = "./contracts/BC_fusion"):
+def generate_error_sig(dir_path: str = "./contracts"):
     dir_path = os.path.join(work_dir, dir_path)
 
     annotation_prefix = "    // @notice signature: "
