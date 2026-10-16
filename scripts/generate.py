@@ -200,7 +200,7 @@ def generate_token_recover_portal(source_chain_id, token_recover_portal_protecto
     )
 
 
-def generate_validator_set(init_validator_set_bytes, init_burn_ratio, epoch):
+def generate_validator_set(init_validator_set_bytes, init_burn_ratio):
     contract = "BSCValidatorSet.sol"
     backup_file(
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
@@ -208,7 +208,6 @@ def generate_validator_set(init_validator_set_bytes, init_burn_ratio, epoch):
 
     replace_parameter(contract, "uint256 public constant INIT_BURN_RATIO", f"{init_burn_ratio}")
     replace_parameter(contract, "bytes public constant INIT_VALIDATORSET_BYTES", f"hex\"{init_validator_set_bytes}\"")
-    replace_parameter(contract, "uint256 public constant EPOCH", f"{epoch}")
 
     insert(
         contract, r"for \(uint256 i; i < validatorSetPkg\.validatorSet\.length; \+\+i\)",
@@ -262,7 +261,6 @@ def mainnet():
     init_validator_set_bytes = "f901e880f901e4f87794a86714aff5810415911ad13001f6f10c0532ae3494a86714aff5810415911ad13001f6f10c0532ae3494a86714aff5810415911ad13001f6f10c0532ae348601d1a94a2000b0ab4c4d571a87fc5e163011863517a0a8aaa116ec8c3fcd46f55d1e7907099f88122d10fc565f10e6bb4df707acb7b1a5f87794e9cce27e1a7505c0575415dc6bf9633e77eb1da594e9cce27e1a7505c0575415dc6bf9633e77eb1da594e9cce27e1a7505c0575415dc6bf9633e77eb1da58601d1a94a2000b08eba129a196824aac0ace669171d9ea6baa4f33378f1ea7f7ec8fe71e1e3af2c6d9d0ca0d434c27b6162aff502175d8ef8779451615468bde1591f9e2f5f3a88904845a272bcf49451615468bde1591f9e2f5f3a88904845a272bcf49451615468bde1591f9e2f5f3a88904845a272bcf48601d1a94a2000b08115e59dd5991103d006caf3a248655a21d9297abf9e827e2c9f269dc9be6039bcfed7919642f17d4232306d33c515edf877941525bdb784a08fa6937def482f7bc749f87390a9941525bdb784a08fa6937def482f7bc749f87390a9941525bdb784a08fa6937def482f7bc749f87390a98601d1a94a2000b0803179a7d1c4e78276ea833d1a08b972808ac741a797c6bf7744b0f8c51cf75e6c246a0493a18f11ca5fe195bead3d01"
     source_chain_id = "Binance-Chain-Tigris"
 
-    epoch = "200"
     block_interval = "3 seconds"
     breathe_block_interval = "1 days"
     max_elected_validators = "45"
@@ -289,7 +287,7 @@ def mainnet():
     generate_system_reward()
     generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
-    generate_validator_set(init_validator_set_bytes, init_burn_ratio, epoch)
+    generate_validator_set(init_validator_set_bytes, init_burn_ratio)
     generate_token_recover_portal(source_chain_id, token_recover_portal_protector)
     generate_stake_hub(
         breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
@@ -318,7 +316,6 @@ def testnet():
     init_validator_set_bytes = "f8e980f8e6f87194a936d437d7b83515733e253d7efbe58ad954a20394a936d437d7b83515733e253d7efbe58ad954a20394a936d437d7b83515733e253d7efbe58ad954a20364b0b41a330afa754dbf21162c95c06fa405ea80c636531d191f983acd101d48e4f376d2bf5fbbdb3cf5fcde9de7667f0f51f87194615b191377a7b8e3e3ceeaa4ee8340a3b49ff1aa94615b191377a7b8e3e3ceeaa4ee8340a3b49ff1aa94615b191377a7b8e3e3ceeaa4ee8340a3b49ff1aa64b08c57a37aba9daaf9479e965ba577f4f2cf00ea949715b75ed2719359fc1c75f06ced71536579a5ed300bf03310c7ff74"
     source_chain_id = "Binance-Chain-Ganges"
 
-    epoch = "200"
     block_interval = "3 seconds"
     breathe_block_interval = "1 days"
     max_elected_validators = "9"
@@ -345,7 +342,7 @@ def testnet():
     generate_system_reward()
     generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
-    generate_validator_set(init_validator_set_bytes, init_burn_ratio, epoch)
+    generate_validator_set(init_validator_set_bytes, init_burn_ratio)
     generate_token_recover_portal(source_chain_id, token_recover_portal_protector)
     generate_stake_hub(
         breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
@@ -372,7 +369,6 @@ def dev(
     governor_protector: Annotated[str, typer.Option(help="governorProtector of BSCGovernor")] = "address(0xdEaD)",
     token_recover_portal_protector: Annotated[str,
                                               typer.Option(help="protector of TokenRecoverPortal")] = "address(0xdEaD)",
-    epoch: str = "200",
     block_interval: Annotated[str, typer.Option(help="block interval of Parlia")] = "3 seconds",
     breathe_block_interval: Annotated[str, typer.Option(help="breath block interval of Parlia")] = "1 days",
     max_elected_validators: Annotated[str, typer.Option(help="maxElectedValidators of StakeHub")] = "45",
@@ -420,7 +416,7 @@ def dev(
     generate_system_reward()
     generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
-    generate_validator_set(init_validator_set_bytes, init_burn_ratio, epoch)
+    generate_validator_set(init_validator_set_bytes, init_burn_ratio)
     generate_token_recover_portal(source_chain_id, token_recover_portal_protector)
     generate_stake_hub(
         breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
