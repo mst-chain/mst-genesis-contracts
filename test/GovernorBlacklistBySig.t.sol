@@ -3,11 +3,11 @@ pragma solidity ^0.8.10;
 import "./utils/Deployer.sol";
 
 // Regression coverage for SRC-2026-950:
-// BSCGovernor._castVote must reject a blacklisted VOTER (the EIP-712-recovered `account`),
+// MSTGovernor._castVote must reject a blacklisted VOTER (the EIP-712-recovered `account`),
 // not only a blacklisted msg.sender, so a blacklisted voter cannot bypass the blacklist by
 // having a clean relayer submit its signed ballot via castVoteBySig.
 contract GovernorBlacklistBySigTest is Deployer {
-    address private constant GOVERNOR_PROTECTOR = 0x08E68Ec70FA3b629784fDB28887e206ce8561E08;
+    address private constant GOVERNOR_PROTECTOR = 0x00611ab739014060735bDaa6C731C83B34C62927;
 
     function setUp() public {
         vm.mockCall(address(0x66), bytes(""), hex"01");
@@ -60,8 +60,9 @@ contract GovernorBlacklistBySigTest is Deployer {
         proposalId = governor.propose(targets, values, calldatas, description);
 
         // advance past the voting delay so the proposal is Active
-        vm.roll(block.number + 1);
-        vm.warp(block.timestamp + 3);
+        uint256 rollBlocks = governor.proposalSnapshot(proposalId) + 1 - block.number;
+        vm.roll(block.number + rollBlocks);
+        vm.warp(block.timestamp + rollBlocks * 3 seconds);
     }
 
     function testBlacklistedVoterCannotBypassViaCastVoteBySig() public {
@@ -77,7 +78,7 @@ contract GovernorBlacklistBySigTest is Deployer {
 
         // direct vote by the blacklisted voter reverts (baseline)
         vm.prank(voter);
-        vm.expectRevert(BSCGovernor.InBlackList.selector);
+        vm.expectRevert(MSTGovernor.InBlackList.selector);
         governor.castVote(proposalId, 1);
 
         // sign the ballot off-chain with the voter's key
@@ -88,7 +89,7 @@ contract GovernorBlacklistBySigTest is Deployer {
         address relayer = _getNextUserAddress();
         assertFalse(governor.blackList(relayer), "relayer is clean");
         vm.prank(relayer);
-        vm.expectRevert(BSCGovernor.InBlackList.selector);
+        vm.expectRevert(MSTGovernor.InBlackList.selector);
         governor.castVoteBySig(proposalId, 1, v, r, s);
 
         assertFalse(governor.hasVoted(proposalId, voter), "blacklisted voter must not have voted");

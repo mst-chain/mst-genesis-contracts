@@ -15,20 +15,20 @@ contract SlashIndicatorTest is Deployer {
     address public validator0;
     address public validatorLast;
 
-    uint256 public constant MISDEMEANOR_THRESHOLD = 333;
-    uint256 public constant FELONY_THRESHOLD = 1000;
+    uint256 public constant MISDEMEANOR_THRESHOLD = 250;
+    uint256 public constant FELONY_THRESHOLD = 700;
 
     function setUp() public {
         burnRatio =
-            bscValidatorSet.isSystemRewardIncluded() ? bscValidatorSet.burnRatio() : bscValidatorSet.INIT_BURN_RATIO();
-        burnRatioScale = bscValidatorSet.BLOCK_FEES_RATIO_SCALE();
+            mstValidatorSet.isSystemRewardIncluded() ? mstValidatorSet.burnRatio() : mstValidatorSet.INIT_BURN_RATIO();
+        burnRatioScale = mstValidatorSet.BLOCK_FEES_RATIO_SCALE();
 
-        systemRewardBaseRatio = bscValidatorSet.isSystemRewardIncluded()
-            ? bscValidatorSet.systemRewardBaseRatio()
-            : bscValidatorSet.INIT_SYSTEM_REWARD_RATIO();
-        systemRewardRatioScale = bscValidatorSet.BLOCK_FEES_RATIO_SCALE();
+        systemRewardBaseRatio = mstValidatorSet.isSystemRewardIncluded()
+            ? mstValidatorSet.systemRewardBaseRatio()
+            : mstValidatorSet.INIT_SYSTEM_REWARD_RATIO();
+        systemRewardRatioScale = mstValidatorSet.BLOCK_FEES_RATIO_SCALE();
 
-        address[] memory validators = bscValidatorSet.getValidators();
+        address[] memory validators = mstValidatorSet.getValidators();
         validator0 = validators[0];
         validatorLast = validators[validators.length - 1];
 
@@ -76,7 +76,7 @@ contract SlashIndicatorTest is Deployer {
 
     function testMaintenance() public {
         vm.prank(validator0);
-        bscValidatorSet.enterMaintenance();
+        mstValidatorSet.enterMaintenance();
 
         (, uint256 countBefore) = slashIndicator.getSlashIndicator(validator0);
         vm.prank(coinbase);
@@ -86,11 +86,11 @@ contract SlashIndicatorTest is Deployer {
 
         vm.prank(validator0);
         vm.expectRevert(bytes("can not enter Temporary Maintenance"));
-        bscValidatorSet.enterMaintenance();
+        mstValidatorSet.enterMaintenance();
 
         // exit maintenance
         vm.prank(validator0);
-        bscValidatorSet.exitMaintenance();
+        mstValidatorSet.exitMaintenance();
         vm.roll(block.number + 1);
         vm.prank(coinbase);
         slashIndicator.slash(validator0);
@@ -99,7 +99,7 @@ contract SlashIndicatorTest is Deployer {
 
         vm.prank(validator0);
         vm.expectRevert(bytes("can not enter Temporary Maintenance"));
-        bscValidatorSet.enterMaintenance();
+        mstValidatorSet.enterMaintenance();
     }
 
     function testMisdemeanor() public {
@@ -107,12 +107,12 @@ contract SlashIndicatorTest is Deployer {
             _batchCreateValidators(21);
 
         vm.startPrank(coinbase);
-        bscValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
+        mstValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
 
         uint256 _deposit = 1 ether;
         uint256 _incoming = _calcIncoming(_deposit);
-        bscValidatorSet.deposit{ value: _deposit }(consensusAddrs[0]);
-        assertEq(_incoming, bscValidatorSet.getIncoming(consensusAddrs[0]));
+        mstValidatorSet.deposit{ value: _deposit }(consensusAddrs[0]);
+        assertEq(_incoming, mstValidatorSet.getIncoming(consensusAddrs[0]));
 
         for (uint256 i; i < MISDEMEANOR_THRESHOLD; ++i) {
             vm.roll(block.number + 1);
@@ -120,7 +120,7 @@ contract SlashIndicatorTest is Deployer {
         }
         (, uint256 count) = slashIndicator.getSlashIndicator(consensusAddrs[0]);
         assertEq(MISDEMEANOR_THRESHOLD, count);
-        assertEq(0, bscValidatorSet.getIncoming(consensusAddrs[0]));
+        assertEq(0, mstValidatorSet.getIncoming(consensusAddrs[0]));
 
         // enter maintenance, cannot be slashed
         vm.roll(block.number + 1);
@@ -136,10 +136,10 @@ contract SlashIndicatorTest is Deployer {
             newVotingPowers[i] = votingPowers[i];
             newVoteAddrs[i] = voteAddrs[i];
         }
-        bscValidatorSet.updateValidatorSetV2(newVals, newVotingPowers, newVoteAddrs);
+        mstValidatorSet.updateValidatorSetV2(newVals, newVotingPowers, newVoteAddrs);
 
-        bscValidatorSet.deposit{ value: 2 ether }(newVals[0]);
-        assertEq(_incoming * 2, bscValidatorSet.getIncoming(newVals[0]));
+        mstValidatorSet.deposit{ value: 2 ether }(newVals[0]);
+        assertEq(_incoming * 2, mstValidatorSet.getIncoming(newVals[0]));
 
         // slash from the post-clean count up to the misdemeanor threshold (derived from
         // live state so it needn't be retuned when thresholds change)
@@ -150,28 +150,28 @@ contract SlashIndicatorTest is Deployer {
         }
         (, count) = slashIndicator.getSlashIndicator(newVals[0]);
         assertEq(MISDEMEANOR_THRESHOLD, count);
-        assertEq(0, bscValidatorSet.getIncoming(newVals[0]));
-        assertEq(_incoming, bscValidatorSet.getIncoming(newVals[1]));
-        assertEq(_incoming, bscValidatorSet.getIncoming(newVals[2]));
+        assertEq(0, mstValidatorSet.getIncoming(newVals[0]));
+        assertEq(_incoming, mstValidatorSet.getIncoming(newVals[1]));
+        assertEq(_incoming, mstValidatorSet.getIncoming(newVals[2]));
 
-        bscValidatorSet.deposit{ value: _deposit }(newVals[1]);
-        assertEq(_incoming * 2, bscValidatorSet.getIncoming(newVals[1]));
+        mstValidatorSet.deposit{ value: _deposit }(newVals[1]);
+        assertEq(_incoming * 2, mstValidatorSet.getIncoming(newVals[1]));
         for (uint256 i; i < MISDEMEANOR_THRESHOLD; ++i) {
             vm.roll(block.number + 1);
             slashIndicator.slash(newVals[1]);
         }
-        assertEq(_incoming, bscValidatorSet.getIncoming(newVals[0]));
-        assertEq(0, bscValidatorSet.getIncoming(newVals[1]));
-        assertEq(_incoming * 2, bscValidatorSet.getIncoming(newVals[2]));
+        assertEq(_incoming, mstValidatorSet.getIncoming(newVals[0]));
+        assertEq(0, mstValidatorSet.getIncoming(newVals[1]));
+        assertEq(_incoming * 2, mstValidatorSet.getIncoming(newVals[2]));
 
-        assertEq(_incoming * 2, bscValidatorSet.getIncoming(newVals[2]));
+        assertEq(_incoming * 2, mstValidatorSet.getIncoming(newVals[2]));
         for (uint256 i; i < MISDEMEANOR_THRESHOLD; ++i) {
             vm.roll(block.number + 1);
             slashIndicator.slash(newVals[2]);
         }
-        assertEq(_incoming * 2, bscValidatorSet.getIncoming(newVals[0]));
-        assertEq(_incoming, bscValidatorSet.getIncoming(newVals[1]));
-        assertEq(0, bscValidatorSet.getIncoming(newVals[2]));
+        assertEq(_incoming * 2, mstValidatorSet.getIncoming(newVals[0]));
+        assertEq(_incoming, mstValidatorSet.getIncoming(newVals[1]));
+        assertEq(0, mstValidatorSet.getIncoming(newVals[2]));
         vm.stopPrank();
     }
 
@@ -180,12 +180,12 @@ contract SlashIndicatorTest is Deployer {
             _batchCreateValidators(3);
 
         vm.startPrank(coinbase);
-        bscValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
+        mstValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
 
         uint256 _deposit = 1 ether;
         uint256 _incoming = _calcIncoming(_deposit);
-        bscValidatorSet.deposit{ value: _deposit }(consensusAddrs[0]);
-        assertEq(_incoming, bscValidatorSet.getIncoming(consensusAddrs[0]));
+        mstValidatorSet.deposit{ value: _deposit }(consensusAddrs[0]);
+        assertEq(_incoming, mstValidatorSet.getIncoming(consensusAddrs[0]));
 
         for (uint256 i; i < MISDEMEANOR_THRESHOLD; ++i) {
             vm.roll(block.number + 1);
@@ -193,25 +193,25 @@ contract SlashIndicatorTest is Deployer {
         }
         (, uint256 count) = slashIndicator.getSlashIndicator(consensusAddrs[0]);
         assertEq(MISDEMEANOR_THRESHOLD, count);
-        assertEq(0, bscValidatorSet.getIncoming(consensusAddrs[0]));
+        assertEq(0, mstValidatorSet.getIncoming(consensusAddrs[0]));
         vm.stopPrank();
 
         vm.prank(consensusAddrs[0]);
-        bscValidatorSet.exitMaintenance();
+        mstValidatorSet.exitMaintenance();
 
         vm.startPrank(coinbase);
-        bscValidatorSet.deposit{ value: _deposit }(consensusAddrs[0]);
+        mstValidatorSet.deposit{ value: _deposit }(consensusAddrs[0]);
         for (uint256 i; i < FELONY_THRESHOLD - MISDEMEANOR_THRESHOLD; ++i) {
             vm.roll(block.number + 1);
             slashIndicator.slash(consensusAddrs[0]);
         }
         (, count) = slashIndicator.getSlashIndicator(consensusAddrs[0]);
         assertEq(0, count);
-        assertEq(0, bscValidatorSet.getIncoming(consensusAddrs[0]));
-        assertEq(_incoming, bscValidatorSet.getIncoming(consensusAddrs[1]));
-        assertEq(_incoming, bscValidatorSet.getIncoming(consensusAddrs[2]));
+        assertEq(0, mstValidatorSet.getIncoming(consensusAddrs[0]));
+        assertEq(_incoming, mstValidatorSet.getIncoming(consensusAddrs[1]));
+        assertEq(_incoming, mstValidatorSet.getIncoming(consensusAddrs[2]));
 
-        address[] memory vals = bscValidatorSet.getValidators();
+        address[] memory vals = mstValidatorSet.getValidators();
         assertEq(2, vals.length);
         vm.stopPrank();
     }
@@ -222,7 +222,7 @@ contract SlashIndicatorTest is Deployer {
 
         // case 1: all clean.
         vm.startPrank(coinbase);
-        bscValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
+        mstValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
 
         for (uint256 i; i < consensusAddrs.length; ++i) {
             vm.roll(block.number + 1);
@@ -230,7 +230,7 @@ contract SlashIndicatorTest is Deployer {
         }
 
         // do clean
-        bscValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
+        mstValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
 
         uint256 count;
         for (uint256 i; i < consensusAddrs.length; ++i) {
@@ -248,7 +248,7 @@ contract SlashIndicatorTest is Deployer {
         }
 
         // do clean
-        bscValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
+        mstValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
 
         for (uint256 i; i < consensusAddrs.length; ++i) {
             (, count) = slashIndicator.getSlashIndicator(consensusAddrs[i]);
@@ -266,7 +266,7 @@ contract SlashIndicatorTest is Deployer {
         }
 
         // do clean
-        bscValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
+        mstValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
 
         for (uint256 i; i < 10; ++i) {
             (, count) = slashIndicator.getSlashIndicator(consensusAddrs[i]);
@@ -284,9 +284,9 @@ contract SlashIndicatorTest is Deployer {
         // mock data
         address mockValidator = 0x23618e81E3f5cdF7f54C3d65f7FBc0aBf5B21E8f;
         bytes memory headerA =
-            hex"f9030ca01062d3d5015b9242bc193a9b0769f3d3780ecb55f97f40a752ae26d0b68cd0d8a0fae1a05fcb14bfd9b8a9f2b65007a9b6c2000de0627a73be644dd993d32342c49423618e81e3f5cdf7f54c3d65f7fbc0abf5b21e8fa0f385cc58ed297ff0d66eb5580b02853d3478ba418b1819ac659ee05df49b9794a0bf88464af369ed6b8cf02db00f0b9556ffa8d49cd491b00952a7f83431446638a00a6d0870e586a76278fbfdcedf76ef6679af18fc1f9137cfad495f434974ea81b90100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000182013c830f4240830f424084658536fab90111da83010307846765746889676f312e32302e31318664617277696e0074159c05f8ae0eb860801d1e61afc5a1699481fd7571c3137c62099dd242c0b4b664c1d809136ab1440daa3f50ce6ed9403bc224f1ec2d1e8b093d10c1d0b10b03389d98b8c5fde5b4691c83166df0af32924c48b22eb60102e25b6c4055c66906c4df9d3ada9d1b73f84882013ba096e06042bbde89e3f2ef11866185c956e960f3288ddab992c418bb59c3b9ee5c82013ca0c32c37a3f15126f6a7b17e865a87156ae0ac40affb4e2b7b4ac90b836f8c59ae8074a3507c03946289530039298849a5940ad431ec66f96ffd7437827f8eeab9087dc18da3164374f42f1e3c6bebe554716130bd31492a03c993fee78c456ce94301a0232c9ba2d41b40d36ed794c306747bcbc49bf61a0f37409c18bfe2b5bef26a2d880000000000000000";
+            hex"f90378a08dbe74fa430a45b790f395f7848d0b9cb07a7f1c1fa824ab57cd9c7f23948813a01dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d493479423618e81e3f5cdf7f54c3d65f7fbc0abf5b21e8fa008e4c392c04765122993245b63744ed5a89402c2532a3277ed13afad67bd4357a056e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421a056e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421b90100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000284015896d98401c9c38080846b093c20b90117da8301070888636462373534386288676f312e32352e30836c696e0076c23dbaf8b4823fffb8608facadd027b4742b63cc7f9f3110ee8d8c28f0ad7b06271d6acd09d75b6c48d7ed2c5989f9b5378eb8ab2697d264d4b601935c9d4d7a5e050f0e33e80c6637f04cf63965a3edcae2c90aba915ef0f74606f5f164be26017e2fe8fb37f4d7c10ff84c84015896d7a0b0a88c751b85b3c9b4b9b0a71b8c6290b32326cb6201fe9801c705f477356b4484015896d8a08dbe74fa430a45b790f395f7848d0b9cb07a7f1c1fa824ab57cd9c7f23948813807dea87465309462d7c3fa25198e68b289e836e38a7bed3e50df1db1950b3dec82711e3ff479fccdaa53bfbe3f49bc148c9a000bc5d39a928029bd995d2206b3200a000000000000000000000000000000000000000000000000000000000000000c888000000000000000080a056e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b4218080a00000000000000000000000000000000000000000000000000000000000000000a0e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
         bytes memory headerB =
-            hex"f9030ca01062d3d5015b9242bc193a9b0769f3d3780ecb55f97f40a752ae26d0b68cd0d8a0b2789a5357827ed838335283e15c4dcc42b9bebcbf2919a18613246787e2f9609423618e81e3f5cdf7f54c3d65f7fbc0abf5b21e8fa071ce4c09ee275206013f0063761bc19c93c13990582f918cc57333634c94ce89a00e095703e5c9b149f253fe89697230029e32484a410b4b1f2c61442d73c3095aa0d317ae19ede7c8a2d3ac9ef98735b049bcb7278d12f48c42b924538b60a25e12b90100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000182013c830f4240830f424084658536fab90111da83010307846765746889676f312e32302e31318664617277696e0074159c05f8ae0eb860801d1e61afc5a1699481fd7571c3137c62099dd242c0b4b664c1d809136ab1440daa3f50ce6ed9403bc224f1ec2d1e8b093d10c1d0b10b03389d98b8c5fde5b4691c83166df0af32924c48b22eb60102e25b6c4055c66906c4df9d3ada9d1b73f84882013ba096e06042bbde89e3f2ef11866185c956e960f3288ddab992c418bb59c3b9ee5c82013ca0c32c37a3f15126f6a7b17e865a87156ae0ac40affb4e2b7b4ac90b836f8c59ae80926cf08f6dbbabef4df538d004feff0a6f7363bf2a0a71c805f08444e83da4eb2aeecbf9efe11da04cf537cd33d3cd5b0148401c9da5f8bd45af3b6169bace7501a0b56228685be711834d0f154292d07826dea42a0fad3e4f56c31470b7fbfbea26880000000000000000";
+            hex"f90378a08dbe74fa430a45b790f395f7848d0b9cb07a7f1c1fa824ab57cd9c7f23948813a01dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d493479423618e81e3f5cdf7f54c3d65f7fbc0abf5b21e8fa00000000000000000000000000000000000000000000000000000000000000001a056e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421a056e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b421b90100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000284015896d98401c9c38080846b093c20b90117da8301070888636462373534386288676f312e32352e30836c696e0076c23dbaf8b4823fffb8608facadd027b4742b63cc7f9f3110ee8d8c28f0ad7b06271d6acd09d75b6c48d7ed2c5989f9b5378eb8ab2697d264d4b601935c9d4d7a5e050f0e33e80c6637f04cf63965a3edcae2c90aba915ef0f74606f5f164be26017e2fe8fb37f4d7c10ff84c84015896d7a0b0a88c751b85b3c9b4b9b0a71b8c6290b32326cb6201fe9801c705f477356b4484015896d8a08dbe74fa430a45b790f395f7848d0b9cb07a7f1c1fa824ab57cd9c7f23948813800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001a000000000000000000000000000000000000000000000000000000000000000c888000000000000000080a056e81f171bcc55a6ff8345e692c0f86e5b48e01b996cadc001622fb5e363b4218080a00000000000000000000000000000000000000000000000000000000000000000a0e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
         uint256 mockEvidenceHeight = block.number - 1;
         bytes memory mockOutput = bytes.concat(abi.encodePacked(mockValidator), abi.encodePacked(mockEvidenceHeight));
@@ -295,7 +295,7 @@ contract SlashIndicatorTest is Deployer {
             address(stakeHub), abi.encodeCall(stakeHub.consensusToOperator, (mockValidator)), abi.encode(mockValidator)
         );
 
-        vm.prank(relayer);
+        vm.prank(_getNextUserAddress());
         vm.expectRevert(StakeHub.ValidatorNotExisted.selector);
         slashIndicator.submitDoubleSignEvidence(headerA, headerB);
     }
@@ -312,12 +312,12 @@ contract SlashIndicatorTest is Deployer {
         ) = _batchCreateValidators(3);
 
         vm.prank(coinbase);
-        bscValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
+        mstValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
 
         address operator = operatorAddrs[0];
         address kOld = consensusAddrs[0];
         address kNew = address(uint160(uint256(keccak256("rotated-consensus-key"))));
-        assertTrue(bscValidatorSet.isCurrentValidator(kOld));
+        assertTrue(mstValidatorSet.isCurrentValidator(kOld));
 
         // rotate the consensus key to K_new in StakeHub
         vm.warp(block.timestamp + 1 days + 1); // pass UpdateTooFrequently
@@ -327,19 +327,19 @@ contract SlashIndicatorTest is Deployer {
         // active set syncs K_new, drops K_old
         consensusAddrs[0] = kNew;
         vm.prank(coinbase);
-        bscValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
-        assertFalse(bscValidatorSet.isCurrentValidator(kOld));
-        assertTrue(bscValidatorSet.isCurrentValidator(kNew));
+        mstValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
+        assertFalse(mstValidatorSet.isCurrentValidator(kOld));
+        assertTrue(mstValidatorSet.isCurrentValidator(kNew));
 
         // evidence is signed with K_old (precompile 0x68 returns the old signer)
         uint256 mockEvidenceHeight = block.number - 1;
         bytes memory mockOutput = bytes.concat(abi.encodePacked(kOld), abi.encodePacked(mockEvidenceHeight));
         vm.mockCall(address(0x68), bytes(""), mockOutput);
 
-        vm.prank(relayer);
+        vm.prank(_getNextUserAddress());
         slashIndicator.submitDoubleSignEvidence(hex"01", hex"02");
 
-        assertFalse(bscValidatorSet.isCurrentValidator(kNew));
+        assertFalse(mstValidatorSet.isCurrentValidator(kNew));
     }
 
     function testMaliciousVoteSlash() public {
@@ -356,7 +356,7 @@ contract SlashIndicatorTest is Deployer {
             bytes[] memory voteAddrs
         ) = _batchCreateValidators(20);
         vm.prank(coinbase);
-        bscValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
+        mstValidatorSet.updateValidatorSetV2(consensusAddrs, votingPowers, voteAddrs);
 
         // case1: valid finality evidence: same target block
         uint256 srcNumA = block.number - 20;
@@ -386,13 +386,13 @@ contract SlashIndicatorTest is Deployer {
 
         vm.expectEmit(true, false, false, false, address(stakeHub));
         emit ValidatorSlashed(operatorAddrs[0], 0, 0, 2); // only check operator address
-        vm.prank(relayer);
+        vm.prank(_getNextUserAddress());
         slashIndicator.submitFinalityViolationEvidence(evidence);
     }
 
     function _calcIncoming(uint256 value) internal view returns (uint256 incoming) {
-        uint256 turnLength = bscValidatorSet.getTurnLength();
-        uint256 systemRewardAntiMEVRatio = bscValidatorSet.systemRewardAntiMEVRatio();
+        uint256 turnLength = mstValidatorSet.getTurnLength();
+        uint256 systemRewardAntiMEVRatio = mstValidatorSet.systemRewardAntiMEVRatio();
         uint256 systemRewardRatio = systemRewardBaseRatio;
         if (turnLength > 1 && systemRewardAntiMEVRatio > 0) {
             systemRewardRatio += systemRewardAntiMEVRatio * (block.number % turnLength) / (turnLength - 1);

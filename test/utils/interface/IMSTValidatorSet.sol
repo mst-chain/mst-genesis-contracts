@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: UNLICENSED
+pragma solidity ^0.8.10;
+
+interface MSTValidatorSet {
+    event deprecatedDeposit(address indexed validator, uint256 amount);
+    event deprecatedFinalityRewardDeposit(address indexed validator, uint256 amount);
+    event feeBurned(uint256 amount);
+    event finalityRewardDeposit(address indexed validator, uint256 amount);
+    event paramChange(string key, bytes value);
+    event systemTransfer(uint256 amount);
+    event tmpValidatorSetUpdated(uint256 validatorsNum);
+    event validatorDeposit(address indexed validator, uint256 amount);
+    event validatorEnterMaintenance(address indexed validator);
+    event validatorExitMaintenance(address indexed validator);
+    event validatorFelony(address indexed validator, uint256 amount);
+    event validatorMisdemeanor(address indexed validator, uint256 amount);
+    event validatorSetUpdated();
+
+    receive() external payable;
+
+    function BLOCK_FEES_RATIO_SCALE() external view returns (uint256);
+    function BURN_ADDRESS() external view returns (address);
+    function CODE_OK() external view returns (uint32);
+    function GOVERNOR_ADDR() external view returns (address);
+    function GOV_HUB_ADDR() external view returns (address);
+    function GOV_TOKEN_ADDR() external view returns (address);
+    function INIT_BURN_RATIO() external view returns (uint256);
+    function INIT_MAINTAIN_SLASH_SCALE() external view returns (uint256);
+    function INIT_MAX_NUM_OF_MAINTAINING() external view returns (uint256);
+    function INIT_NUM_OF_CABINETS() external view returns (uint256);
+    function INIT_SYSTEM_REWARD_RATIO() external view returns (uint256);
+    function INIT_VALIDATORSET_BYTES() external view returns (bytes memory);
+    function MAX_SYSTEM_REWARD_BALANCE() external view returns (uint256);
+    function SLASH_CONTRACT_ADDR() external view returns (address);
+    function STAKE_CREDIT_ADDR() external view returns (address);
+    function STAKE_HUB_ADDR() external view returns (address);
+    function SYSTEM_REWARD_ADDR() external view returns (address);
+    function TIMELOCK_ADDR() external view returns (address);
+    function VALIDATOR_CONTRACT_ADDR() external view returns (address);
+    function alreadyInit() external view returns (bool);
+    function systemRewardAntiMEVRatio() external view returns (uint256);
+    function mstChainID() external view returns (uint16);
+    function burnRatio() external view returns (uint256);
+    function burnRatioInitialized() external view returns (bool);
+    function canEnterMaintenance(uint256 index) external view returns (bool);
+    function currentValidatorSet(uint256)
+        external
+        view
+        returns (
+            address consensusAddress,
+            address payable feeAddress,
+            address legacyFeeAddress,
+            uint64 votingPower,
+            bool jailed,
+            uint256 incoming
+        );
+    function currentValidatorSetMap(address) external view returns (uint256);
+    function currentVoteAddrFullSet(uint256) external view returns (bytes memory);
+    function deposit(address valAddr) external payable;
+    function distributeFinalityReward(address[] memory valAddrs, uint256[] memory weights) external;
+    function enterMaintenance() external;
+    function exitMaintenance() external;
+    function expireTimeSecondGap() external view returns (uint256);
+    function felony(address validator) external;
+    function getCurrentValidatorIndex(address validator) external view returns (uint256);
+    function getIncoming(address validator) external view returns (uint256);
+    function getLivingValidators() external view returns (address[] memory, bytes[] memory);
+    function getMiningValidators() external view returns (address[] memory, bytes[] memory);
+    function getTurnLength() external view returns (uint256);
+    function getValidators() external view returns (address[] memory);
+    function getWorkingValidatorCount() external view returns (uint256 workingValidatorCount);
+    function init() external;
+    function systemRewardBaseRatio() external view returns (uint256);
+    function isCurrentValidator(address validator) external view returns (bool);
+    function isMonitoredForMaliciousVote(bytes memory voteAddr) external view returns (bool);
+    function isSystemRewardIncluded() external view returns (bool);
+    function isWorkingValidator(uint256 index) external view returns (bool);
+    function maintainSlashScale() external view returns (uint256);
+    function maxNumOfCandidates() external view returns (uint256);
+    function maxNumOfMaintaining() external view returns (uint256);
+    function maxNumOfWorkingCandidates() external view returns (uint256);
+    function misdemeanor(address validator) external;
+    function numOfCabinets() external view returns (uint256);
+    function numOfJailed() external view returns (uint256);
+    function numOfMaintaining() external view returns (uint256);
+    function previousBalanceOfSystemReward() external view returns (uint256);
+    function previousHeight() external view returns (uint256);
+    function previousVoteAddrFullSet(uint256) external view returns (bytes memory);
+    function totalInComing() external view returns (uint256);
+    function turnLength() external view returns (uint256);
+    function updateParam(string memory key, bytes memory value) external;
+    function updateValidatorSetV2(
+        address[] memory _consensusAddrs,
+        uint64[] memory _votingPowers,
+        bytes[] memory _voteAddrs
+    ) external;
+    function validatorExtraSet(uint256)
+        external
+        view
+        returns (uint256 enterMaintenanceHeight, bool isMaintaining, bytes memory voteAddress);
+}

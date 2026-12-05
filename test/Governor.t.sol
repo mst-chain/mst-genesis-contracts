@@ -6,15 +6,13 @@ import "./utils/Deployer.sol";
 
 interface IStakeCredit {
     function balanceOf(address account) external view returns (uint256);
-    function totalPooledBNB() external view returns (uint256);
+    function totalPooledMSTC() external view returns (uint256);
     function totalSupply() external view returns (uint256);
-    function getPooledBNBByShares(uint256 shares) external view returns (uint256);
-    function getSharesByPooledBNB(uint256 bnbAmount) external view returns (uint256);
+    function getPooledMSTCByShares(uint256 shares) external view returns (uint256);
+    function getSharesByPooledMSTC(uint256 mstcAmount) external view returns (uint256);
 }
 
 contract GovernorTest is Deployer {
-    using RLPEncode for *;
-
     event ConsensusAddressEdited(address indexed operatorAddress, address indexed newAddress);
     event CommissionRateEdited(address indexed operatorAddress, uint64 commissionRate);
     event DescriptionEdited(address indexed operatorAddress);
@@ -22,7 +20,7 @@ contract GovernorTest is Deployer {
     event RewardDistributed(address indexed operatorAddress, uint256 reward);
     event ValidatorSlashed(address indexed operatorAddress, uint256 jailUntil, uint256 slashAmount, uint8 slashType);
     event ValidatorUnjailed(address indexed operatorAddress);
-    event Claimed(address indexed operatorAddress, address indexed delegator, uint256 bnbAmount);
+    event Claimed(address indexed operatorAddress, address indexed delegator, uint256 mstcAmount);
 
     receive() external payable { }
 
@@ -36,22 +34,22 @@ contract GovernorTest is Deployer {
         vm.startPrank(delegator);
 
         // success case
-        uint256 bnbAmount = 100 ether;
-        stakeHub.delegate{ value: bnbAmount }(validator, false);
+        uint256 mstcAmount = 100 ether;
+        stakeHub.delegate{ value: mstcAmount }(validator, false);
         uint256 shares = IStakeCredit(credit).balanceOf(delegator);
-        assertEq(shares, bnbAmount);
+        assertEq(shares, mstcAmount);
 
-        uint256 govBNBBalance = govToken.balanceOf(delegator);
-        assertEq(govBNBBalance, bnbAmount);
+        uint256 govMSTCBalance = govToken.balanceOf(delegator);
+        assertEq(govMSTCBalance, mstcAmount);
 
         assertEq(govToken.getVotes(delegator), 0);
         govToken.delegate(delegator);
-        assertEq(govToken.getVotes(delegator), govBNBBalance);
+        assertEq(govToken.getVotes(delegator), govMSTCBalance);
 
         address user2 = _getNextUserAddress();
         govToken.delegate(user2);
         assertEq(govToken.getVotes(delegator), 0);
-        assertEq(govToken.getVotes(user2), govBNBBalance);
+        assertEq(govToken.getVotes(user2), govMSTCBalance);
 
         vm.stopPrank();
     }
@@ -62,18 +60,18 @@ contract GovernorTest is Deployer {
         vm.startPrank(delegator);
         assert(governor.proposeStarted());
         vm.deal(delegator, 20_000_000 ether);
-        uint256 bnbAmount = 10_000_000 ether - 2000 ether - 1 ether;
-        stakeHub.delegate{ value: bnbAmount }(validator, false);
+        uint256 mstcAmount = 10_000_000 ether - 2000 ether - 1 ether;
+        stakeHub.delegate{ value: mstcAmount }(validator, false);
         uint256 shares = IStakeCredit(credit).balanceOf(delegator);
-        assertEq(shares, bnbAmount);
+        assertEq(shares, mstcAmount);
 
-        uint256 govBNBBalance = govToken.balanceOf(delegator);
-        assertEq(govBNBBalance, bnbAmount);
+        uint256 govMSTCBalance = govToken.balanceOf(delegator);
+        assertEq(govMSTCBalance, mstcAmount);
 
         assertEq(govToken.getVotes(delegator), 0);
         govToken.delegate(delegator);
-        assertEq(govToken.getVotes(delegator), govBNBBalance);
-        console2.log("govBNBBalance", govBNBBalance);
+        assertEq(govToken.getVotes(delegator), govMSTCBalance);
+        console2.log("govMSTCBalance", govMSTCBalance);
 
         // text Propose
         address[] memory targets;
@@ -94,32 +92,32 @@ contract GovernorTest is Deployer {
             "updateParam(string,bytes,address)", "votingDelay", abi.encodePacked(newVotingDelay), GOVERNOR_ADDR
         );
 
-        //        assertEq(governor.proposeStarted(), true, "propose should not start");
+        // assertEq(governor.proposeStarted(), true, "propose should not start");
 
         // mainnet totalSupply is already enough
-        // // govBNB totalSupply not enough
+        // // govMSTC totalSupply not enough
         // string memory description = "test";
         // vm.expectRevert();
         // uint256 proposalId = governor.propose(targets, values, calldatas, description);
         // assertEq(governor.proposeStarted(), false, "propose should not start");
         //
-        // bnbAmount = 1 ether;
-        // stakeHub.delegate{ value: bnbAmount }(validator, false);
+        // mstcAmount = 1 ether;
+        // stakeHub.delegate{ value: mstcAmount }(validator, false);
         // proposalId = governor.propose(targets, values, calldatas, description);
         // assertEq(governor.proposeStarted(), true, "propose should start");
         //
-        // bnbAmount = 10000000 ether - 2000 ether;
-        // govBNBBalance = govToken.balanceOf(delegator);
-        // console2.log("govBNBBalance", govBNBBalance);
-        // assertEq(govBNBBalance, bnbAmount);
-        // assertEq(govToken.getVotes(delegator), govBNBBalance);
+        // mstcAmount = 10000000 ether - 2000 ether;
+        // govMSTCBalance = govToken.balanceOf(delegator);
+        // console2.log("govMSTCBalance", govMSTCBalance);
+        // assertEq(govMSTCBalance, mstcAmount);
+        // assertEq(govToken.getVotes(delegator), govMSTCBalance);
         // console2.log("voting power before undelegate", govToken.getVotes(delegator));
 
         // voting power changed after undelegating staking share
-        bnbAmount = 1 ether;
-        stakeHub.undelegate(validator, bnbAmount);
+        mstcAmount = 1 ether;
+        stakeHub.undelegate(validator, mstcAmount);
         console2.log("voting power after undelegate", govToken.getVotes(delegator));
-        assertEq(govToken.getVotes(delegator), govBNBBalance - bnbAmount);
+        assertEq(govToken.getVotes(delegator), govMSTCBalance - mstcAmount);
     }
 
     function testProposalNotApproved() public {
@@ -128,23 +126,23 @@ contract GovernorTest is Deployer {
         vm.startPrank(delegator);
         assert(governor.proposeStarted());
         vm.deal(delegator, 20_000_000 ether);
-        uint256 bnbAmount = 10_000_000 ether - 2000 ether;
-        stakeHub.delegate{ value: bnbAmount }(validator, false);
+        uint256 mstcAmount = 10_000_000 ether - 2000 ether;
+        stakeHub.delegate{ value: mstcAmount }(validator, false);
 
         assertEq(govToken.getVotes(delegator), 0);
         govToken.delegate(delegator);
-        assertEq(govToken.getVotes(delegator), bnbAmount);
+        assertEq(govToken.getVotes(delegator), mstcAmount);
         console2.log("govToken.getVotes(delegator)", govToken.getVotes(delegator));
 
         address delegator2 = _getNextUserAddress();
         vm.startPrank(delegator2);
         vm.deal(delegator2, 20_000_000 ether);
-        bnbAmount = 10_000_000 ether;
-        stakeHub.delegate{ value: bnbAmount }(validator, false);
+        mstcAmount = 10_000_000 ether;
+        stakeHub.delegate{ value: mstcAmount }(validator, false);
 
         assertEq(govToken.getVotes(delegator2), 0);
         govToken.delegate(delegator2);
-        assertEq(govToken.getVotes(delegator2), bnbAmount);
+        assertEq(govToken.getVotes(delegator2), mstcAmount);
         console2.log("govToken.getVotes(delegator2)", govToken.getVotes(delegator2));
         vm.stopPrank();
 
@@ -159,10 +157,10 @@ contract GovernorTest is Deployer {
         vm.roll(block.number + 1);
         uint256 proposalId = governor.propose(targets, values, calldatas, description);
 
-        uint256 _nowBlock = block.number;
-        uint256 _now = block.timestamp;
-        vm.roll(_nowBlock + 1);
-        vm.warp(_now + 3);
+        // voting opens the block after the snapshot (proposal block + votingDelay)
+        uint256 rollBlocks = governor.proposalSnapshot(proposalId) + 1 - block.number;
+        vm.roll(block.number + rollBlocks);
+        vm.warp(block.timestamp + rollBlocks * 3 seconds);
         // support vote
         governor.castVote(proposalId, 1);
         vm.stopPrank();
@@ -186,23 +184,23 @@ contract GovernorTest is Deployer {
         vm.startPrank(delegator);
         assert(governor.proposeStarted());
         vm.deal(delegator, 20_000_000 ether);
-        uint256 bnbAmount = 10_000_000 ether - 2000 ether;
-        stakeHub.delegate{ value: bnbAmount }(validator, false);
+        uint256 mstcAmount = 10_000_000 ether - 2000 ether;
+        stakeHub.delegate{ value: mstcAmount }(validator, false);
 
         assertEq(govToken.getVotes(delegator), 0);
         govToken.delegate(delegator);
-        assertEq(govToken.getVotes(delegator), bnbAmount);
+        assertEq(govToken.getVotes(delegator), mstcAmount);
         console2.log("govToken.getVotes(delegator)", govToken.getVotes(delegator));
 
         address delegator2 = _getNextUserAddress();
         vm.startPrank(delegator2);
         vm.deal(delegator2, 20_000_000 ether);
-        bnbAmount = bnbAmount / 10;
-        stakeHub.delegate{ value: bnbAmount }(validator, false);
+        mstcAmount = mstcAmount / 10;
+        stakeHub.delegate{ value: mstcAmount }(validator, false);
 
         assertEq(govToken.getVotes(delegator2), 0);
         govToken.delegate(delegator2);
-        assertEq(govToken.getVotes(delegator2), bnbAmount);
+        assertEq(govToken.getVotes(delegator2), mstcAmount);
         console2.log("govToken.getVotes(delegator2)", govToken.getVotes(delegator2));
         vm.stopPrank();
 
@@ -217,10 +215,10 @@ contract GovernorTest is Deployer {
         vm.roll(block.number + 1);
         uint256 proposalId = governor.propose(targets, values, calldatas, description);
 
-        uint256 _nowBlock = block.number;
-        uint256 _now = block.timestamp;
-        vm.roll(_nowBlock + 1);
-        vm.warp(_now + 3);
+        // voting opens the block after the snapshot (proposal block + votingDelay)
+        uint256 rollBlocks = governor.proposalSnapshot(proposalId) + 1 - block.number;
+        vm.roll(block.number + rollBlocks);
+        vm.warp(block.timestamp + rollBlocks * 3 seconds);
         vm.stopPrank();
 
         vm.startPrank(delegator2);
@@ -254,17 +252,17 @@ contract GovernorTest is Deployer {
 
         vm.deal(delegator, 20_000_000 ether);
 
-        uint256 bnbAmount = 10_000_000 ether;
-        stakeHub.delegate{ value: bnbAmount }(validator, false);
+        uint256 mstcAmount = 10_000_000 ether;
+        stakeHub.delegate{ value: mstcAmount }(validator, false);
         uint256 shares = IStakeCredit(credit).balanceOf(delegator);
-        assertEq(shares, bnbAmount);
+        assertEq(shares, mstcAmount);
 
-        uint256 govBNBBalance = govToken.balanceOf(delegator);
-        assertEq(govBNBBalance, bnbAmount);
+        uint256 govMSTCBalance = govToken.balanceOf(delegator);
+        assertEq(govMSTCBalance, mstcAmount);
 
         assertEq(govToken.getVotes(delegator), 0);
         govToken.delegate(delegator);
-        assertEq(govToken.getVotes(delegator), govBNBBalance);
+        assertEq(govToken.getVotes(delegator), govMSTCBalance);
 
         // text Propose
         address[] memory targets;
@@ -302,13 +300,13 @@ contract GovernorTest is Deployer {
         uint256 _nowBlock = block.number;
         uint256 _now = block.timestamp;
 
-        // read the live governor params instead of recomputing from a fixed BLOCK_INTERVAL;
-        // mainnet retuned votingPeriod/lateQuorumVoteExtension for the ~0.45s block interval
+        // read the live governor params instead of recomputing from a fixed BLOCK_INTERVAL
         uint256 BLOCK_INTERVAL = 3 seconds;
-        uint256 NEW_VOTING_PERIOD = governor.votingPeriod();
-        uint64 NEW_MIN_PERIOD_AFTER_QUORUM = governor.lateQuorumVoteExtension();
-        vm.roll(_nowBlock + NEW_VOTING_PERIOD - 1);
-        vm.warp(_now + (NEW_VOTING_PERIOD - 1) * BLOCK_INTERVAL / 2);
+        uint256 VOTING_PERIOD = governor.votingPeriod();
+        uint64 MIN_PERIOD_AFTER_QUORUM = governor.lateQuorumVoteExtension();
+        uint256 rollBlocks = (governor.proposalSnapshot(proposalId) + VOTING_PERIOD - 1) - _nowBlock;
+        vm.roll(_nowBlock + rollBlocks);
+        vm.warp(_now + rollBlocks * BLOCK_INTERVAL);
 
         uint256 deadline = governor.proposalDeadline(proposalId);
         console2.log("block.number", block.number);
@@ -321,7 +319,7 @@ contract GovernorTest is Deployer {
         console2.log("block.number", block.number);
         console2.log("deadline block", deadline);
         // quorum reached, deadline should be added 1 day
-        assertEq(deadline, block.number + NEW_MIN_PERIOD_AFTER_QUORUM);
+        assertEq(deadline, block.number + MIN_PERIOD_AFTER_QUORUM);
     }
 
     function testPropose() public {
@@ -332,17 +330,17 @@ contract GovernorTest is Deployer {
 
         vm.deal(delegator, 20_000_000 ether);
 
-        uint256 bnbAmount = 10_000_000 ether;
-        stakeHub.delegate{ value: bnbAmount }(validator, false);
+        uint256 mstcAmount = 10_000_000 ether;
+        stakeHub.delegate{ value: mstcAmount }(validator, false);
         uint256 shares = IStakeCredit(credit).balanceOf(delegator);
-        assertEq(shares, bnbAmount);
+        assertEq(shares, mstcAmount);
 
-        uint256 govBNBBalance = govToken.balanceOf(delegator);
-        assertEq(govBNBBalance, bnbAmount);
+        uint256 govMSTCBalance = govToken.balanceOf(delegator);
+        assertEq(govMSTCBalance, mstcAmount);
 
         assertEq(govToken.getVotes(delegator), 0);
         govToken.delegate(delegator);
-        assertEq(govToken.getVotes(delegator), govBNBBalance);
+        assertEq(govToken.getVotes(delegator), govMSTCBalance);
 
         // text Propose
         address[] memory targets;
@@ -406,8 +404,8 @@ contract GovernorTest is Deployer {
         (address validator,, address credit,) = _createValidator(2000 ether);
         vm.startPrank(delegator);
 
-        uint256 bnbAmount = 100 ether;
-        stakeHub.delegate{ value: bnbAmount }(validator, false);
+        uint256 mstcAmount = 100 ether;
+        stakeHub.delegate{ value: mstcAmount }(validator, false);
         uint256 shares = IStakeCredit(credit).balanceOf(delegator);
 
         // failed with not enough shares
@@ -425,10 +423,10 @@ contract GovernorTest is Deployer {
         vm.warp(block.timestamp + 7 days);
         uint256 balanceBefore = delegator.balance;
         vm.expectEmit(true, true, false, true, address(stakeHub));
-        emit Claimed(validator, delegator, bnbAmount / 2);
+        emit Claimed(validator, delegator, mstcAmount / 2);
         stakeHub.claim(validator, 0);
         uint256 balanceAfter = delegator.balance;
-        assertEq(balanceAfter - balanceBefore, bnbAmount / 2);
+        assertEq(balanceAfter - balanceBefore, mstcAmount / 2);
 
         vm.stopPrank();
     }
@@ -439,8 +437,8 @@ contract GovernorTest is Deployer {
         (address validator,, address credit,) = _createValidator(selfDelegation);
         uint256 _totalShares = IStakeCredit(credit).totalSupply();
         assertEq(_totalShares, selfDelegation + toLock, "wrong total shares");
-        uint256 _totalPooledBNB = IStakeCredit(credit).totalPooledBNB();
-        assertEq(_totalPooledBNB, selfDelegation + toLock, "wrong total pooled BNB");
+        uint256 _totalPooledMSTC = IStakeCredit(credit).totalPooledMSTC();
+        assertEq(_totalPooledMSTC, selfDelegation + toLock, "wrong total pooled MSTC");
 
         vm.startPrank(validator);
 
@@ -448,15 +446,15 @@ contract GovernorTest is Deployer {
         stakeHub.undelegate(validator, selfDelegation);
         _totalShares = IStakeCredit(credit).totalSupply();
         assertEq(_totalShares, toLock, "wrong total shares");
-        _totalPooledBNB = IStakeCredit(credit).totalPooledBNB();
-        assertEq(_totalPooledBNB, toLock, "wrong total pooled BNB");
+        _totalPooledMSTC = IStakeCredit(credit).totalPooledMSTC();
+        assertEq(_totalPooledMSTC, toLock, "wrong total pooled MSTC");
 
         // 2. delegate again
         stakeHub.delegate{ value: selfDelegation }(validator, false);
         _totalShares = IStakeCredit(credit).totalSupply();
         assertEq(_totalShares, selfDelegation + toLock, "wrong total shares");
-        _totalPooledBNB = IStakeCredit(credit).totalPooledBNB();
-        assertEq(_totalPooledBNB, selfDelegation + toLock, "wrong total pooled BNB");
+        _totalPooledMSTC = IStakeCredit(credit).totalPooledMSTC();
+        assertEq(_totalPooledMSTC, selfDelegation + toLock, "wrong total pooled MSTC");
 
         vm.stopPrank();
     }

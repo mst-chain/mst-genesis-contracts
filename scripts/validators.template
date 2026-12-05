@@ -5,8 +5,6 @@ const RLP = require('rlp');
 const validators = [{% for v in validators %}
    {
      'consensusAddr': '{{ v.consensusAddr }}',
-     'feeAddr': '{{ v.feeAddr }}',
-     'bscFeeAddr': '{{ v.bscFeeAddr }}',
      'votingPower': {{ v.votingPower }},
    },{% endfor %}
 ];
@@ -38,8 +36,8 @@ function validatorUpdateRlpEncode(validators, bLSPublicKeys) {
   for (let i = 0; i < n; i++) {
     vals.push([
       validators[i].consensusAddr,
-      validators[i].bscFeeAddr,
-      validators[i].feeAddr,
+      '0x0000000000000000000000000000000000000000',
+      '0x0000000000000000000000000000000000000000',
       validators[i].votingPower,
       bLSPublicKeys[i],
     ]);

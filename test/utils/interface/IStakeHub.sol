@@ -3,7 +3,6 @@ pragma solidity ^0.8.10;
 
 interface StakeHub {
     type SlashType is uint8;
-    type StakeMigrationRespCode is uint8;
 
     struct Commission {
         uint64 rate;
@@ -24,13 +23,15 @@ interface StakeHub {
     error DelegationAmountTooSmall();
     error DuplicateConsensusAddress();
     error DuplicateMoniker();
+    error DuplicateNodeID();
     error DuplicateVoteAddress();
+    error ExceedsMaxNodeIDs();
     error InBlackList();
     error InvalidCommission();
     error InvalidConsensusAddress();
     error InvalidMoniker();
+    error InvalidNodeID();
     error InvalidRequest();
-    error InvalidSynPackage();
     error InvalidValue(string key, bytes value);
     error InvalidVoteAddress();
     error JailTimeNotExpired();
@@ -55,16 +56,12 @@ interface StakeHub {
     error InvalidValidator();
 
     event BlackListed(address indexed target);
-    event Claimed(address indexed operatorAddress, address indexed delegator, uint256 bnbAmount);
+    event Claimed(address indexed operatorAddress, address indexed delegator, uint256 mstcAmount);
     event CommissionRateEdited(address indexed operatorAddress, uint64 newCommissionRate);
     event ConsensusAddressEdited(address indexed operatorAddress, address indexed newConsensusAddress);
-    event Delegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 bnbAmount);
+    event Delegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 mstcAmount);
     event DescriptionEdited(address indexed operatorAddress);
     event Initialized(uint8 version);
-    event MigrateFailed(
-        address indexed operatorAddress, address indexed delegator, uint256 bnbAmount, StakeMigrationRespCode respCode
-    );
-    event MigrateSuccess(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 bnbAmount);
     event ParamChange(string key, bytes value);
     event Paused();
     event ProtectorChanged(address indexed oldProtector, address indexed newProtector);
@@ -74,15 +71,14 @@ interface StakeHub {
         address indexed delegator,
         uint256 oldShares,
         uint256 newShares,
-        uint256 bnbAmount
+        uint256 mstcAmount
     );
     event Resumed();
     event RewardDistributeFailed(address indexed operatorAddress, bytes failReason);
     event RewardDistributed(address indexed operatorAddress, uint256 reward);
     event StakeCreditInitialized(address indexed operatorAddress, address indexed creditContract);
     event UnBlackListed(address indexed target);
-    event Undelegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 bnbAmount);
-    event UnexpectedPackage(uint8 channelId, bytes msgBytes);
+    event Undelegated(address indexed operatorAddress, address indexed delegator, uint256 shares, uint256 mstcAmount);
     event ValidatorCreated(
         address indexed consensusAddress,
         address indexed operatorAddress,
@@ -102,12 +98,11 @@ interface StakeHub {
 
     receive() external payable;
 
-    function BC_FUSION_CHANNELID() external view returns (uint8);
     function BREATHE_BLOCK_INTERVAL() external view returns (uint256);
     function DEAD_ADDRESS() external view returns (address);
+    function INIT_MAX_NUMBER_NODE_ID() external view returns (uint256);
     function LOCK_AMOUNT() external view returns (uint256);
     function REDELEGATE_FEE_RATE_BASE() external view returns (uint256);
-    function STAKING_CHANNELID() external view returns (uint8);
     function addToBlackList(address account) external;
     function blackList(address) external view returns (bool);
     function claim(address operatorAddress, uint256 requestNumber) external;
@@ -138,6 +133,8 @@ interface StakeHub {
         view
         returns (uint256 createdTime, bool jailed, uint256 jailUntil);
     function getValidatorCommission(address operatorAddress) external view returns (Commission memory);
+    function getProtector() external view returns (address);
+    function getValidatorAgent(address operatorAddress) external view returns (address);
     function getValidatorConsensusAddress(address operatorAddress) external view returns (address consensusAddress);
     function getValidatorCreditContract(address operatorAddress) external view returns (address creditContract);
     function getValidatorDescription(address operatorAddress) external view returns (Description memory);
@@ -154,22 +151,20 @@ interface StakeHub {
             uint256 totalLength
         );
     function getValidatorRewardRecord(address operatorAddress, uint256 index) external view returns (uint256);
-    function getValidatorTotalPooledBNBRecord(address operatorAddress, uint256 index) external view returns (uint256);
+    function getValidatorTotalPooledMSTCRecord(address operatorAddress, uint256 index) external view returns (uint256);
+    function getValidatorUpdateTime(address operatorAddress) external view returns (uint256);
     function getValidatorVoteAddress(address operatorAddress) external view returns (bytes memory voteAddress);
     function getValidators(
         uint256 offset,
         uint256 limit
     ) external view returns (address[] memory operatorAddrs, address[] memory creditAddrs, uint256 totalLength);
-    function handleAckPackage(uint8 channelId, bytes memory msgBytes) external;
-    function handleFailAckPackage(uint8 channelId, bytes memory msgBytes) external;
-    function handleSynPackage(uint8, bytes memory msgBytes) external returns (bytes memory);
     function initialize() external;
     function isPaused() external view returns (bool);
     function maliciousVoteSlash(bytes memory voteAddress) external;
     function maxElectedValidators() external view returns (uint256);
     function maxFelonyBetweenBreatheBlock() external view returns (uint256);
-    function minDelegationBNBChange() external view returns (uint256);
-    function minSelfDelegationBNB() external view returns (uint256);
+    function minDelegationMSTCChange() external view returns (uint256);
+    function minSelfDelegationMSTC() external view returns (uint256);
     function numOfJailed() external view returns (uint256);
     function pause() external;
     function redelegate(address srcValidator, address dstValidator, uint256 shares, bool delegateVotePower) external;
@@ -189,7 +184,7 @@ interface StakeHub {
     function updateAgent(address newAgent) external;
 
     // NodeID management functions
-    function addNodeIDs(bytes32[] calldata newNodeIDs) external;
+    function addNodeIDs(bytes32[] calldata nodeIDs) external;
     function removeNodeIDs(bytes32[] calldata targetNodeIDs) external;
     function getNodeIDs(address[] calldata validatorsToQuery) external view returns (address[] memory consensusAddresses, bytes32[][] memory nodeIDsList);
     function maxNodeIDs() external view returns (uint256);

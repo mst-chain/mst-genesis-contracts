@@ -18,8 +18,8 @@ contract GovToken is
     ERC20VotesUpgradeable
 {
     /*----------------- constants -----------------*/
-    string private constant NAME = "BSC Governance Token";
-    string private constant SYMBOL = "govBNB";
+    string private constant NAME = "MST Governance Token";
+    string private constant SYMBOL = "govMSTC";
 
     /*----------------- errors -----------------*/
     // @notice signature: 0x8cd22d19
@@ -43,7 +43,7 @@ contract GovToken is
 
     /*----------------- external functions -----------------*/
     /**
-     * @dev Sync the account's govBNB amount to the actual BNB value of the StakingCredit he holds
+     * @dev Sync the account's govMSTC amount to the actual MSTC value of the StakingCredit he holds
      * @param stakeCredit the stakeCredit Token contract
      * @param account the account to sync gov tokens to
      */
@@ -52,7 +52,7 @@ contract GovToken is
     }
 
     /**
-     * @dev Batch sync the account's govBNB amount to the actual BNB value of the StakingCredit he holds
+     * @dev Batch sync the account's govMSTC amount to the actual MSTC value of the StakingCredit he holds
      * @param stakeCredits the stakeCredit Token contracts
      * @param account the account to sync gov tokens to
      */
@@ -64,7 +64,7 @@ contract GovToken is
     }
 
     /**
-     * @dev delegate govBNB votes to delegatee
+     * @dev delegate govMSTC votes to delegatee
      * @param delegator the delegator
      * @param delegatee the delegatee
      */
@@ -82,18 +82,43 @@ contract GovToken is
         revert BurnNotAllowed();
     }
 
+    /*----------------- view functions -----------------*/
+    /**
+     * @dev Returns the name of the token.
+     * The name stored at initialization is no longer used.
+     */
+    function name() public pure override returns (string memory) {
+        return NAME;
+    }
+
+    /**
+     * @dev Returns the symbol of the token.
+     * The symbol stored at initialization is no longer used.
+     */
+    function symbol() public pure override returns (string memory) {
+        return SYMBOL;
+    }
+
     /*----------------- internal functions -----------------*/
+    /**
+     * @dev The name parameter for the EIP712 domain.
+     * The name stored at initialization is no longer used.
+     */
+    function _EIP712Name() internal pure override returns (string memory) {
+        return NAME;
+    }
+
     function _sync(address stakeCredit, address account) internal {
-        uint256 latestBNBAmount = IStakeCredit(stakeCredit).getPooledBNB(account);
+        uint256 latestMSTCAmount = IStakeCredit(stakeCredit).getPooledMSTC(account);
         uint256 _mintedAmount = mintedMap[stakeCredit][account];
 
-        if (_mintedAmount < latestBNBAmount) {
-            uint256 _needMint = latestBNBAmount - _mintedAmount;
-            mintedMap[stakeCredit][account] = latestBNBAmount;
+        if (_mintedAmount < latestMSTCAmount) {
+            uint256 _needMint = latestMSTCAmount - _mintedAmount;
+            mintedMap[stakeCredit][account] = latestMSTCAmount;
             _mint(account, _needMint);
-        } else if (_mintedAmount > latestBNBAmount) {
-            uint256 _needBurn = _mintedAmount - latestBNBAmount;
-            mintedMap[stakeCredit][account] = latestBNBAmount;
+        } else if (_mintedAmount > latestMSTCAmount) {
+            uint256 _needBurn = _mintedAmount - latestMSTCAmount;
+            mintedMap[stakeCredit][account] = latestMSTCAmount;
             _burn(account, _needBurn);
         }
     }
