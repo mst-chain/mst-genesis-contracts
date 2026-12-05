@@ -128,7 +128,7 @@ def generate_governor(
     block_interval, init_voting_delay, init_voting_period, init_proposal_threshold, init_quorum_numerator,
     propose_start_threshold, init_min_period_after_quorum, governor_protector
 ):
-    contract = "BSCGovernor.sol"
+    contract = "MSTGovernor.sol"
     backup_file(
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
     )
@@ -139,7 +139,7 @@ def generate_governor(
     replace_parameter(contract, "uint256 private constant INIT_PROPOSAL_THRESHOLD", f"{init_proposal_threshold}")
     replace_parameter(contract, "uint256 private constant INIT_QUORUM_NUMERATOR", f"{init_quorum_numerator}")
     replace_parameter(
-        contract, "uint256 private constant PROPOSE_START_GOVBNB_SUPPLY_THRESHOLD", f"{propose_start_threshold}"
+        contract, "uint256 private constant PROPOSE_START_GOVMSTC_SUPPLY_THRESHOLD", f"{propose_start_threshold}"
     )
     replace_parameter(
         contract, "uint64 private constant INIT_MIN_PERIOD_AFTER_QUORUM", f"{init_min_period_after_quorum}"
@@ -148,7 +148,7 @@ def generate_governor(
 
 
 def generate_timelock(init_minimal_delay):
-    contract = "BSCTimelock.sol"
+    contract = "MSTTimelock.sol"
     backup_file(
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
     )
@@ -162,86 +162,17 @@ def generate_system():
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
     )
 
-    replace_parameter(contract, "uint16 public constant bscChainID", f"0x{hex_chain_id}")
-
-
-def generate_system_reward():
-    contract = "SystemReward.sol"
-    backup_file(
-        os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
-    )
-
-    insert(contract, "numOperator = 2;", "\t\t\toperators[VALIDATOR_CONTRACT_ADDR] = true;")
-    insert(contract, "numOperator = 2;", "\t\t\toperators[SLASH_CONTRACT_ADDR] = true;")
-    replace(contract, "numOperator = 2;", "numOperator = 4;")
-
-
-def generate_token_hub(lock_period_for_token_recover):
-    contract = "TokenHub.sol"
-    backup_file(
-        os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
-    )
-
-    replace_parameter(
-        contract, "uint256 public constant LOCK_PERIOD_FOR_TOKEN_RECOVER", f"{lock_period_for_token_recover}"
-    )
-
-
-def generate_token_recover_portal(source_chain_id, token_recover_portal_protector):
-    contract = "TokenRecoverPortal.sol"
-    backup_file(
-        os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
-    )
-
-    replace_parameter(contract, "string public constant SOURCE_CHAIN_ID", f"\"{source_chain_id}\"")
-    replace(
-        contract, r"__Protectable_init_unchained\(.*\);",
-        f"__Protectable_init_unchained({token_recover_portal_protector});"
-    )
+    replace_parameter(contract, "uint16 public constant mstChainID", f"0x{hex_chain_id}")
 
 
 def generate_validator_set(init_validator_set_bytes, init_burn_ratio):
-    contract = "BSCValidatorSet.sol"
+    contract = "MSTValidatorSet.sol"
     backup_file(
         os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
     )
 
     replace_parameter(contract, "uint256 public constant INIT_BURN_RATIO", f"{init_burn_ratio}")
     replace_parameter(contract, "bytes public constant INIT_VALIDATORSET_BYTES", f"hex\"{init_validator_set_bytes}\"")
-
-    insert(
-        contract, r"for \(uint256 i; i < validatorSetPkg\.validatorSet\.length; \+\+i\)",
-        "\t\tValidatorExtra memory validatorExtra;"
-    )
-    insert(
-        contract, r"currentValidatorSet\.push\(validatorSetPkg.validatorSet\[i\]\);",
-        "\t\t\tvalidatorExtraSet.push(validatorExtra);"
-    )
-    insert(
-        contract, r"currentValidatorSet\.push\(validatorSetPkg.validatorSet\[i\]\);",
-        "\t\t\tvalidatorExtraSet[i].voteAddress=validatorSetPkg.voteAddrs[i];"
-    )
-
-    if network == "dev":    
-        replace(
-            contract,
-            r"handleSynPackage\(\s*uint8,\s*bytes calldata msgBytes\s*\) external override onlyInit onlyCrossChainContract initValidatorExtraSet",
-            "handleSynPackage(uint8, bytes calldata msgBytes) external override onlyInit initValidatorExtraSet"
-        )
-
-
-def generate_gov_hub():
-    contract = "GovHub.sol"
-    backup_file(
-        os.path.join(work_dir, "contracts", contract), os.path.join(work_dir, "contracts", contract[:-4] + ".bak")
-    )
-
-    if network == "dev":
-        replace(
-            contract,
-            r"handleSynPackage\(\s*uint8,\s*bytes calldata msgBytes\s*\) external override onlyCrossChainContract",
-            "handleSynPackage(uint8, bytes calldata msgBytes) external override"
-        )
 
 
 def generate_genesis(output="./genesis.json"):
@@ -259,7 +190,6 @@ def mainnet():
     # mainnet init data
     init_burn_ratio = "1000"
     init_validator_set_bytes = "f901e880f901e4f87794a86714aff5810415911ad13001f6f10c0532ae3494a86714aff5810415911ad13001f6f10c0532ae3494a86714aff5810415911ad13001f6f10c0532ae348601d1a94a2000b0ab4c4d571a87fc5e163011863517a0a8aaa116ec8c3fcd46f55d1e7907099f88122d10fc565f10e6bb4df707acb7b1a5f87794e9cce27e1a7505c0575415dc6bf9633e77eb1da594e9cce27e1a7505c0575415dc6bf9633e77eb1da594e9cce27e1a7505c0575415dc6bf9633e77eb1da58601d1a94a2000b08eba129a196824aac0ace669171d9ea6baa4f33378f1ea7f7ec8fe71e1e3af2c6d9d0ca0d434c27b6162aff502175d8ef8779451615468bde1591f9e2f5f3a88904845a272bcf49451615468bde1591f9e2f5f3a88904845a272bcf49451615468bde1591f9e2f5f3a88904845a272bcf48601d1a94a2000b08115e59dd5991103d006caf3a248655a21d9297abf9e827e2c9f269dc9be6039bcfed7919642f17d4232306d33c515edf877941525bdb784a08fa6937def482f7bc749f87390a9941525bdb784a08fa6937def482f7bc749f87390a9941525bdb784a08fa6937def482f7bc749f87390a98601d1a94a2000b0803179a7d1c4e78276ea833d1a08b972808ac741a797c6bf7744b0f8c51cf75e6c246a0493a18f11ca5fe195bead3d01"
-    source_chain_id = "Binance-Chain-Tigris"
 
     block_interval = "3 seconds"
     breathe_block_interval = "1 days"
@@ -277,18 +207,13 @@ def mainnet():
     propose_start_threshold = "10_000_000 ether"
     init_min_period_after_quorum = "uint64(1 days / BLOCK_INTERVAL)"
     init_minimal_delay = "24 hours"
-    lock_period_for_token_recover = "7 days"
 
     stake_hub_protector = "0x00611ab739014060735bDaa6C731C83B34C62927"
     governor_protector = "0x00611ab739014060735bDaa6C731C83B34C62927"
-    token_recover_portal_protector = "address(0xdEaD)"
 
     generate_system()
-    generate_system_reward()
-    generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
     generate_validator_set(init_validator_set_bytes, init_burn_ratio)
-    generate_token_recover_portal(source_chain_id, token_recover_portal_protector)
     generate_stake_hub(
         breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
         stake_hub_protector
@@ -298,7 +223,6 @@ def mainnet():
         propose_start_threshold, init_min_period_after_quorum, governor_protector
     )
     generate_timelock(init_minimal_delay)
-    generate_token_hub(lock_period_for_token_recover)
 
     generate_genesis()
     print("Generate genesis of mainnet successfully")
@@ -314,7 +238,6 @@ def testnet():
     # testnet init data
     init_burn_ratio = "1000"
     init_validator_set_bytes = "f8e980f8e6f87194a936d437d7b83515733e253d7efbe58ad954a20394a936d437d7b83515733e253d7efbe58ad954a20394a936d437d7b83515733e253d7efbe58ad954a20364b0b41a330afa754dbf21162c95c06fa405ea80c636531d191f983acd101d48e4f376d2bf5fbbdb3cf5fcde9de7667f0f51f87194615b191377a7b8e3e3ceeaa4ee8340a3b49ff1aa94615b191377a7b8e3e3ceeaa4ee8340a3b49ff1aa94615b191377a7b8e3e3ceeaa4ee8340a3b49ff1aa64b08c57a37aba9daaf9479e965ba577f4f2cf00ea949715b75ed2719359fc1c75f06ced71536579a5ed300bf03310c7ff74"
-    source_chain_id = "Binance-Chain-Ganges"
 
     block_interval = "3 seconds"
     breathe_block_interval = "1 days"
@@ -332,18 +255,13 @@ def testnet():
     propose_start_threshold = "10_000_000 ether"
     init_min_period_after_quorum = "uint64(1 hours / BLOCK_INTERVAL)"
     init_minimal_delay = "6 hours"
-    lock_period_for_token_recover = "300 seconds"
 
     stake_hub_protector = "0x439B725632E50E88fac0EA0d9600EBCAFc27c6Af"
     governor_protector = "0x439B725632E50E88fac0EA0d9600EBCAFc27c6Af"
-    token_recover_portal_protector = "address(0xdEaD)"
 
     generate_system()
-    generate_system_reward()
-    generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
     generate_validator_set(init_validator_set_bytes, init_burn_ratio)
-    generate_token_recover_portal(source_chain_id, token_recover_portal_protector)
     generate_stake_hub(
         breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
         stake_hub_protector
@@ -353,7 +271,6 @@ def testnet():
         propose_start_threshold, init_min_period_after_quorum, governor_protector
     )
     generate_timelock(init_minimal_delay)
-    generate_token_hub(lock_period_for_token_recover)
 
     generate_genesis("./genesis-testnet.json")
     print("Generate genesis of testnet successfully")
@@ -362,15 +279,11 @@ def testnet():
 @main.command(help="Generate contracts for dev environment")
 def dev(
     dev_chain_id: int = 714,
-    init_burn_ratio: Annotated[str, typer.Option(help="init burn ratio of BscValidatorSet")] = "1000",
-    source_chain_id: Annotated[
-        str, typer.Option(help="source chain id of the token recover portal")] = "Binance-Chain-Ganges",
+    init_burn_ratio: Annotated[str, typer.Option(help="init burn ratio of MSTValidatorSet")] = "1000",
     stake_hub_protector: Annotated[str, typer.Option(help="assetProtector of StakeHub")] = "address(0xdEaD)",
-    governor_protector: Annotated[str, typer.Option(help="governorProtector of BSCGovernor")] = "address(0xdEaD)",
-    token_recover_portal_protector: Annotated[str,
-                                              typer.Option(help="protector of TokenRecoverPortal")] = "address(0xdEaD)",
+    governor_protector: Annotated[str, typer.Option(help="governorProtector of MSTGovernor")] = "address(0xdEaD)",
     block_interval: Annotated[str, typer.Option(help="block interval of Parlia")] = "3 seconds",
-    breathe_block_interval: Annotated[str, typer.Option(help="breath block interval of Parlia")] = "1 days",
+    breathe_block_interval: Annotated[str, typer.Option(help="breathe block interval of Parlia")] = "1 days",
     max_elected_validators: Annotated[str, typer.Option(help="maxElectedValidators of StakeHub")] = "45",
     unbond_period: Annotated[str, typer.Option(help="unbondPeriod of StakeHub")] = "7 days",
     downtime_jail_time: Annotated[str, typer.Option(help="downtimeJailTime of StakeHub")] = "2 days",
@@ -379,18 +292,16 @@ def dev(
     misdemeanor_threshold: str = "50",
     felony_threshold: str = "150",
     init_voting_delay: Annotated[str,
-                                 typer.Option(help="INIT_VOTING_DELAY of BSCGovernor")] = "0 hours / BLOCK_INTERVAL",
+                                 typer.Option(help="INIT_VOTING_DELAY of MSTGovernor")] = "0 hours / BLOCK_INTERVAL",
     init_voting_period: Annotated[str,
-                                  typer.Option(help="INIT_VOTING_PERIOD of BSCGovernor")] = "7 days / BLOCK_INTERVAL",
-    init_proposal_threshold: Annotated[str, typer.Option(help="INIT_PROPOSAL_THRESHOLD of BSCGovernor")] = "200 ether",
-    init_quorum_numerator: Annotated[str, typer.Option(help="INIT_QUORUM_NUMERATOR of BSCGovernor")] = "10",
+                                  typer.Option(help="INIT_VOTING_PERIOD of MSTGovernor")] = "7 days / BLOCK_INTERVAL",
+    init_proposal_threshold: Annotated[str, typer.Option(help="INIT_PROPOSAL_THRESHOLD of MSTGovernor")] = "200 ether",
+    init_quorum_numerator: Annotated[str, typer.Option(help="INIT_QUORUM_NUMERATOR of MSTGovernor")] = "10",
     propose_start_threshold: Annotated[
-        str, typer.Option(help="PROPOSE_START_GOVBNB_SUPPLY_THRESHOLD of BSCGovernor")] = "10_000_000 ether",
+        str, typer.Option(help="PROPOSE_START_GOVMSTC_SUPPLY_THRESHOLD of MSTGovernor")] = "10_000_000 ether",
     init_min_period_after_quorum: Annotated[
-        str, typer.Option(help="INIT_MIN_PERIOD_AFTER_QUORUM of BSCGovernor")] = "uint64(1 days / BLOCK_INTERVAL)",
-    init_minimal_delay: Annotated[str, typer.Option(help="INIT_MINIMAL_DELAY of BSCTimelock")] = "24 hours",
-    lock_period_for_token_recover: Annotated[str,
-                                             typer.Option(help="LOCK_PERIOD_FOR_TOKEN_RECOVER of TokenHub")] = "7 days",
+        str, typer.Option(help="INIT_MIN_PERIOD_AFTER_QUORUM of MSTGovernor")] = "uint64(1 days / BLOCK_INTERVAL)",
+    init_minimal_delay: Annotated[str, typer.Option(help="INIT_MINIMAL_DELAY of MSTTimelock")] = "24 hours",
 ):
     global network, chain_id, hex_chain_id
     network = "dev"
@@ -413,11 +324,8 @@ def dev(
         raise Exception(f"Error getting init_validatorset_bytes: {e}")
 
     generate_system()
-    generate_system_reward()
-    generate_gov_hub()
     generate_slash_indicator(misdemeanor_threshold, felony_threshold, init_felony_slash_scope)
     generate_validator_set(init_validator_set_bytes, init_burn_ratio)
-    generate_token_recover_portal(source_chain_id, token_recover_portal_protector)
     generate_stake_hub(
         breathe_block_interval, max_elected_validators, unbond_period, downtime_jail_time, felony_jail_time,
         stake_hub_protector
@@ -427,7 +335,6 @@ def dev(
         propose_start_threshold, init_min_period_after_quorum, governor_protector
     )
     generate_timelock(init_minimal_delay)
-    generate_token_hub(lock_period_for_token_recover)
 
     generate_genesis("./genesis-dev.json")
     print("Generate genesis of dev environment successfully")
@@ -436,13 +343,6 @@ def dev(
 @main.command(help="Recover from the backup")
 def recover():
     contracts_dir = os.path.join(work_dir, "contracts")
-    for file in os.listdir(contracts_dir):
-        if file.endswith(".bak"):
-            c_file = file[:-4] + ".sol"
-            shutil.copyfile(os.path.join(contracts_dir, file), os.path.join(contracts_dir, c_file))
-            os.remove(os.path.join(contracts_dir, file))
-
-    contracts_dir = os.path.join(contracts_dir, "deprecated")
     for file in os.listdir(contracts_dir):
         if file.endswith(".bak"):
             c_file = file[:-4] + ".sol"
@@ -479,15 +379,13 @@ def generate_validators(
     with open(file_path, "r") as file:
         for line in file:
             vs = line.strip().split(",")
-            if len(vs) != 5:
+            if len(vs) != 3:
                 raise Exception(f"Invalid validator info: {line}")
             validators.append(
                 {
                     "consensusAddr": vs[0],
-                    "feeAddr": vs[1],
-                    "bscFeeAddr": vs[2],
-                    "votingPower": vs[3],
-                    "bLSPublicKey": vs[4],
+                    "votingPower": vs[1],
+                    "bLSPublicKey": vs[2],
                 }
             )
 

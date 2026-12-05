@@ -1,6 +1,6 @@
-# bsc-genesis-contracts
+# MST Genesis Contracts
 
-This repo hold all the genesis contracts on BNB Smart chain. More details in [doc-site](https://docs.bnbchain.org/docs/learn/system-contract).
+This repo holds all the genesis contracts on MST Chain. More details in [doc-site](https://docs.mstchain.org/developers/system-contracts).
 
 ## Prepare
 
@@ -31,7 +31,7 @@ nvm install 18.17.0 && nvm use 18.17.0
 
 ## Unit test
 
-You can get a free archive node endpoint from https://nodereal.io/.
+The tests run against a fork of a live network (see `test/utils/Deployer.sol`).
 
 Run forge test:
 ```shell script
@@ -48,7 +48,7 @@ All system contracts will be flattened and output into `${workspace}/contracts/f
 
 ## How to generate genesis file
 
-1. Edit `init_holders.js` file to alloc the initial BNB holder.
+1. Edit `init_holders.js` file to alloc the initial MSTC holder.
 2. Edit `validators.js` file to alloc the initial validator set.
 3. Edit system contracts setting as needed.
 4. Run `node scripts/generate-genesis.js` will generate genesis.json
@@ -75,7 +75,7 @@ solc --optimize --optimize-runs 200 --abi --metadata-hash none --bin-runtime ./c
 
 You can refer to `generate:dev` in `package.json` for more details about how to custom params for local dev-net.
 
-## update ABI files
+## Update ABI files
 
 ```bash
 forge inspect {{contract}} abi > abi/{{contract}}.abi
@@ -89,16 +89,6 @@ forge build
 
 // generate interface
 cast interface ${workspace}/out/{contract_name}.sol/${contract_name}.json -p ^0.8.0 -n ${contract_name} > ${workspace}/test/utils/interface/I${contract_name}.sol
-```
-
-## BEP-171 unlock bot
-```shell script
-npm install ts-node -g
-
-cp .env.example .env
-# set UNLOCK_RECEIVER, OPERATOR_PRIVATE_KEY to .env
-
-ts-node scripts/bep171-unlock-bot.ts 
 ```
 
 ## License

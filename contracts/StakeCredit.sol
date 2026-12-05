@@ -19,8 +19,8 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
     /*----------------- errors -----------------*/
     // @notice signature: 0x2fe8dae9
     error ZeroTotalShares();
-    // @notice signature: 0xf6ed9ce0
-    error ZeroTotalPooledBNB();
+    // @notice signature: 0x2ce9bf91
+    error ZeroTotalPooledMSTC();
     // @notice signature: 0x8cd22d19
     error TransferNotAllowed();
     // @notice signature: 0x20287471
@@ -44,7 +44,7 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
 
     /*----------------- storage -----------------*/
     address public validator; // validator's operator address
-    uint256 public totalPooledBNB; // total reward plus total BNB staked in the pool
+    uint256 public totalPooledMSTC; // total reward plus total MSTC staked in the pool
 
     // hash of the unbond request => unbond request
     mapping(bytes32 => UnbondRequest) private _unbondRequests;
@@ -55,26 +55,26 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
 
     // day index => receivedReward
     mapping(uint256 => uint256) public rewardRecord;
-    // day index => totalPooledBNB
-    mapping(uint256 => uint256) public totalPooledBNBRecord;
+    // day index => totalPooledMSTC
+    mapping(uint256 => uint256) public totalPooledMSTCRecord;
 
     /*----------------- structs and events -----------------*/
     struct UnbondRequest {
         uint256 shares;
-        uint256 bnbAmount;
+        uint256 mstcAmount;
         uint256 unlockTime;
     }
 
     event RewardReceived(uint256 rewardToAll, uint256 commission);
 
     /**
-     * @notice only accept BNB from `StakeHub`
+     * @notice only accept MSTC from `StakeHub`
      */
     receive() external payable onlyStakeHub {
         uint256 index = block.timestamp / IStakeHub(STAKE_HUB_ADDR).BREATHE_BLOCK_INTERVAL();
-        totalPooledBNBRecord[index] = totalPooledBNB;
+        totalPooledMSTCRecord[index] = totalPooledMSTC;
         rewardRecord[index] += msg.value;
-        totalPooledBNB += msg.value;
+        totalPooledMSTC += msg.value;
     }
 
     /*----------------- init -----------------*/
@@ -109,16 +109,16 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
     /**
      * @param delegator the address of the delegator
      * @param shares the amount of shares to be undelegated
-     * @return bnbAmount the amount of BNB to be unlocked
+     * @return mstcAmount the amount of MSTC to be unlocked
      */
-    function undelegate(address delegator, uint256 shares) external onlyStakeHub returns (uint256 bnbAmount) {
+    function undelegate(address delegator, uint256 shares) external onlyStakeHub returns (uint256 mstcAmount) {
         if (shares == 0) revert ZeroShares();
         if (shares > balanceOf(delegator)) revert InsufficientBalance();
 
         // add to the queue
-        bnbAmount = _burnAndSync(delegator, shares);
+        mstcAmount = _burnAndSync(delegator, shares);
         uint256 unlockTime = block.timestamp + IStakeHub(STAKE_HUB_ADDR).unbondPeriod();
-        UnbondRequest memory request = UnbondRequest({ shares: shares, bnbAmount: bnbAmount, unlockTime: unlockTime });
+        UnbondRequest memory request = UnbondRequest({ shares: shares, mstcAmount: mstcAmount, unlockTime: unlockTime });
         bytes32 hash = keccak256(abi.encodePacked(delegator, _useSequence(delegator)));
         // the hash should not exist in the queue
         // this will not happen in normal cases
@@ -131,22 +131,22 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
      * @dev Unbond immediately without adding to the queue. Only for redelegate process.
      * @param delegator the address of the delegator
      * @param shares the amount of shares to be undelegated
-     * @return bnbAmount the amount of BNB unlocked
+     * @return mstcAmount the amount of MSTC unlocked
      */
-    function unbond(address delegator, uint256 shares) external onlyStakeHub returns (uint256 bnbAmount) {
+    function unbond(address delegator, uint256 shares) external onlyStakeHub returns (uint256 mstcAmount) {
         if (shares == 0) revert ZeroShares();
         if (shares > balanceOf(delegator)) revert InsufficientBalance();
 
-        bnbAmount = _burnAndSync(delegator, shares);
+        mstcAmount = _burnAndSync(delegator, shares);
 
-        (bool success,) = STAKE_HUB_ADDR.call{ value: bnbAmount }("");
+        (bool success,) = STAKE_HUB_ADDR.call{ value: mstcAmount }("");
         if (!success) revert TransferFailed();
     }
 
     /**
      * @param delegator the address of the delegator
      * @param number the number of unbond requests to be claimed. 0 means claim all
-     * @return _totalBnbAmount the total amount of BNB claimed
+     * @return _totalMstcAmount the total amount of MSTC claimed
      */
     function claim(address payable delegator, uint256 number) external onlyStakeHub nonReentrant returns (uint256) {
         // number == 0 means claim all
@@ -156,7 +156,7 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
             ? _unbondRequestsQueue[delegator].length()
             : number;
 
-        uint256 _totalBnbAmount;
+        uint256 _totalMstcAmount;
         while (number != 0) {
             bytes32 hash = _unbondRequestsQueue[delegator].front();
             UnbondRequest memory request = _unbondRequests[hash];
@@ -167,16 +167,16 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
             // remove from the queue
             _unbondRequestsQueue[delegator].popFront();
 
-            _totalBnbAmount += request.bnbAmount;
+            _totalMstcAmount += request.mstcAmount;
             --number;
         }
-        if (_totalBnbAmount == 0) revert NoClaimableUnbondRequest();
+        if (_totalMstcAmount == 0) revert NoClaimableUnbondRequest();
 
         uint256 _gasLimit = IStakeHub(STAKE_HUB_ADDR).transferGasLimit();
-        (bool success,) = delegator.call{ gas: _gasLimit, value: _totalBnbAmount }("");
+        (bool success,) = delegator.call{ gas: _gasLimit, value: _totalMstcAmount }("");
         if (!success) revert TransferFailed();
 
-        return _totalBnbAmount;
+        return _totalMstcAmount;
     }
 
     /**
@@ -186,14 +186,14 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
     function distributeReward(
         uint64 commissionRate
     ) external payable onlyStakeHub {
-        uint256 bnbAmount = msg.value;
-        uint256 _commission = (bnbAmount * uint256(commissionRate)) / COMMISSION_RATE_BASE;
-        uint256 _reward = bnbAmount - _commission;
+        uint256 mstcAmount = msg.value;
+        uint256 _commission = (mstcAmount * uint256(commissionRate)) / COMMISSION_RATE_BASE;
+        uint256 _reward = mstcAmount - _commission;
 
         uint256 index = block.timestamp / IStakeHub(STAKE_HUB_ADDR).BREATHE_BLOCK_INTERVAL();
-        totalPooledBNBRecord[index] = totalPooledBNB;
+        totalPooledMSTCRecord[index] = totalPooledMSTC;
         rewardRecord[index] += _reward;
-        totalPooledBNB += _reward;
+        totalPooledMSTC += _reward;
 
         // mint commission to the validator
         _mintAndSync(validator, _commission);
@@ -203,43 +203,43 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
 
     /**
      * @dev Slash the validator. Only the `StakeHub` contract can call this function.
-     * @param slashBnbAmount the amount of BNB to be slashed
-     * @return realSlashBnbAmount the real amount of BNB slashed
+     * @param slashMstcAmount the amount of MSTC to be slashed
+     * @return realSlashMstcAmount the real amount of MSTC slashed
      */
     function slash(
-        uint256 slashBnbAmount
+        uint256 slashMstcAmount
     ) external onlyStakeHub returns (uint256) {
         uint256 selfDelegation = balanceOf(validator);
-        uint256 slashShares = getSharesByPooledBNB(slashBnbAmount);
+        uint256 slashShares = getSharesByPooledMSTC(slashMstcAmount);
 
         slashShares = slashShares > selfDelegation ? selfDelegation : slashShares;
-        uint256 realSlashBnbAmount = _burnAndSync(validator, slashShares);
+        uint256 realSlashMstcAmount = _burnAndSync(validator, slashShares);
 
-        (bool success,) = SYSTEM_REWARD_ADDR.call{ value: realSlashBnbAmount }("");
+        (bool success,) = SYSTEM_REWARD_ADDR.call{ value: realSlashMstcAmount }("");
         if (!success) revert TransferFailed();
 
-        return realSlashBnbAmount;
+        return realSlashMstcAmount;
     }
 
     /*----------------- view functions -----------------*/
     /**
-     * @return the amount of shares that corresponds to `_bnbAmount` protocol-controlled BNB.
+     * @return the amount of shares that corresponds to `_mstcAmount` protocol-controlled MSTC.
      */
-    function getSharesByPooledBNB(
-        uint256 bnbAmount
+    function getSharesByPooledMSTC(
+        uint256 mstcAmount
     ) public view returns (uint256) {
-        if (totalPooledBNB == 0) revert ZeroTotalPooledBNB();
-        return (bnbAmount * totalSupply()) / totalPooledBNB;
+        if (totalPooledMSTC == 0) revert ZeroTotalPooledMSTC();
+        return (mstcAmount * totalSupply()) / totalPooledMSTC;
     }
 
     /**
-     * @return the amount of BNB that corresponds to `_sharesAmount` token shares.
+     * @return the amount of MSTC that corresponds to `_sharesAmount` token shares.
      */
-    function getPooledBNBByShares(
+    function getPooledMSTCByShares(
         uint256 shares
     ) public view returns (uint256) {
         if (totalSupply() == 0) revert ZeroTotalShares();
-        return (shares * totalPooledBNB) / totalSupply();
+        return (shares * totalPooledMSTC) / totalSupply();
     }
 
     /**
@@ -280,9 +280,9 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
     }
 
     /**
-     * @return the sum of first `number` requests' BNB locked in delegator's unbond queue.
+     * @return the sum of first `number` requests' MSTC locked in delegator's unbond queue.
      */
-    function lockedBNBs(address delegator, uint256 number) public view returns (uint256) {
+    function lockedMSTCs(address delegator, uint256 number) public view returns (uint256) {
         // number == 0 means all
         // number should not exceed the length of the queue
         if (_unbondRequestsQueue[delegator].length() == 0) {
@@ -292,13 +292,13 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
             ? _unbondRequestsQueue[delegator].length()
             : number;
 
-        uint256 _totalBnbAmount;
+        uint256 _totalMstcAmount;
         for (uint256 i; i < number; ++i) {
             bytes32 hash = _unbondRequestsQueue[delegator].at(i);
             UnbondRequest memory request = _unbondRequests[hash];
-            _totalBnbAmount += request.bnbAmount;
+            _totalMstcAmount += request.mstcAmount;
         }
-        return _totalBnbAmount;
+        return _totalMstcAmount;
     }
 
     /**
@@ -311,12 +311,12 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
     }
 
     /**
-     * @return the total amount of BNB staked and reward of the delegator.
+     * @return the total amount of MSTC staked and reward of the delegator.
      */
-    function getPooledBNB(
+    function getPooledMSTC(
         address account
     ) public view returns (uint256) {
-        return getPooledBNBByShares(balanceOf(account));
+        return getPooledMSTCByShares(balanceOf(account));
     }
 
     /*----------------- internal functions -----------------*/
@@ -328,26 +328,26 @@ contract StakeCredit is SystemV2, Initializable, ReentrancyGuardUpgradeable, ERC
         if (initAmount <= toLock || validator == address(0) || totalSupply() != 0) revert WrongInitContext();
 
         // mint initial tokens to the validator and lock some of them
-        // shares is equal to the amount of BNB staked
+        // shares is equal to the amount of MSTC staked
         address deadAddress = IStakeHub(STAKE_HUB_ADDR).DEAD_ADDRESS();
         _mint(deadAddress, toLock);
         uint256 initShares = initAmount - toLock;
         _mint(validator, initShares);
 
-        totalPooledBNB = initAmount;
+        totalPooledMSTC = initAmount;
     }
 
-    function _mintAndSync(address account, uint256 bnbAmount) internal returns (uint256 shares) {
+    function _mintAndSync(address account, uint256 mstcAmount) internal returns (uint256 shares) {
         // shares here could be zero
-        shares = getSharesByPooledBNB(bnbAmount);
+        shares = getSharesByPooledMSTC(mstcAmount);
         _mint(account, shares);
-        totalPooledBNB += bnbAmount;
+        totalPooledMSTC += mstcAmount;
     }
 
-    function _burnAndSync(address account, uint256 shares) internal returns (uint256 bnbAmount) {
-        bnbAmount = getPooledBNBByShares(shares);
+    function _burnAndSync(address account, uint256 shares) internal returns (uint256 mstcAmount) {
+        mstcAmount = getPooledMSTCByShares(shares);
         _burn(account, shares);
-        totalPooledBNB -= bnbAmount;
+        totalPooledMSTC -= mstcAmount;
     }
 
     function _useSequence(

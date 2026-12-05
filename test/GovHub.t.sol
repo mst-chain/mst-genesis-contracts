@@ -4,6 +4,7 @@ import "./utils/Deployer.sol";
 
 contract GovHubTest is Deployer {
     event failReasonWithStr(string message);
+    event failReasonWithBytes(bytes message);
 
     function setUp() public { }
 
@@ -15,73 +16,17 @@ contract GovHubTest is Deployer {
         bytes memory valueBytes = abi.encode(value);
         vm.expectEmit();
         emit failReasonWithStr("unknown param");
-        _updateParamByGovHub(key, valueBytes, address(bscValidatorSet));
+        _updateParamByGovHub(key, valueBytes, address(mstValidatorSet));
     }
 
-    function testGovTokenHub(uint256 value) public {
-        vm.assume(value > 0);
-        vm.assume(value <= 1e8);
-        value = value * 1e10;
-
-        bytes memory key = "relayFee";
-        bytes memory valueBytes = abi.encode(value);
-        vm.expectEmit();
-        emit failReasonWithStr("deprecated");
-        _updateParamByGovHub(key, valueBytes, address(tokenHub));
-    }
-
-    function testGovLightClient(uint256 value) public {
-        vm.assume(value > 0);
-        vm.assume(value <= 1e18);
-
-        bytes memory key = "rewardForValidatorSetChange";
-        bytes memory valueBytes = abi.encode(value);
-        vm.expectEmit();
-        emit failReasonWithStr("deprecated");
-        _updateParamByGovHub(key, valueBytes, address(lightClient));
-    }
-
-    function testGovIncentivize(uint256 value1, uint256 value2, uint256 value3) public {
-        uint256 denominator = incentivize.headerRelayerRewardRateDenominator();
-        vm.assume(value1 <= denominator);
-        vm.assume(value2 >= value1);
-        vm.assume(value2 > 0);
-        vm.assume(value3 > 0);
-        vm.assume(value3 >= value1);
-
-        bytes memory key = "headerRelayerRewardRateMolecule";
-        bytes memory valueBytes = abi.encode(value1);
-        vm.expectEmit();
-        emit failReasonWithStr("deprecated");
-        _updateParamByGovHub(key, valueBytes, address(incentivize));
-    }
-
-    function testGovCrossChain(uint16 value) public {
-        vm.assume(value >= 10);
-        vm.assume(value <= 10000);
-
-        bytes memory key = "batchSizeForOracle";
-        bytes memory valueBytes = abi.encode(value);
-        vm.expectEmit();
-        emit failReasonWithStr("deprecated");
-        _updateParamByGovHub(key, valueBytes, address(crossChain));
-
-        key = "addOrUpdateChannel";
-        valueBytes = abi.encodePacked(uint8(0x58), uint8(0x00), address(incentivize));
-        vm.expectEmit();
-        emit failReasonWithStr("deprecated");
-        _updateParamByGovHub(key, valueBytes, address(crossChain));
-
-        key = "enableOrDisableChannel";
-        valueBytes = abi.encodePacked(uint8(0x58), uint8(0x00));
-        vm.expectEmit();
-        emit failReasonWithStr("deprecated");
-        _updateParamByGovHub(key, valueBytes, address(crossChain));
-
-        valueBytes = abi.encodePacked(uint8(0x58), uint8(0x01));
-        vm.expectEmit();
-        emit failReasonWithStr("deprecated");
-        _updateParamByGovHub(key, valueBytes, address(crossChain));
+    function testGovRetiredContracts() public {
+        bytes memory key = "anyParam";
+        bytes memory valueBytes = abi.encode(uint256(1));
+        for (uint256 i; i < RETIRED_ADDRS.length; ++i) {
+            vm.expectEmit(false, false, false, true, address(govHub));
+            emit failReasonWithBytes("");
+            _updateParamByGovHub(key, valueBytes, RETIRED_ADDRS[i]);
+        }
     }
 
     function testGovSlash(uint16 value1, uint16 value2) public {
